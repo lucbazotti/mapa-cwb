@@ -18,7 +18,20 @@ var FILTERS = [
   { k: 'cloth', n: 'Lojas de roupas', i: POI_ICONS.cloth },
   { k: 'shop', n: 'Outras lojas', i: POI_ICONS.shop },
   { k: 'market', n: 'Mercados', i: POI_ICONS.market },
-  { k: 'cafe', n: 'Cafeterias e padarias', i: POI_ICONS.cafe },
+  { k: 'cafe', n: 'Cafeterias', i: POI_ICONS.cafe },
+  { k: 'bakery', n: 'Padarias', i: POI_ICONS.bakery },
+  { k: 'icecream', n: 'Sorveterias e açaí', i: POI_ICONS.icecream },
+  { k: 'pizza', n: 'Pizzarias', i: POI_ICONS.pizza },
+  { k: 'hair', n: 'Barbearias e salões', i: POI_ICONS.hair },
+  { k: 'carrepair', n: 'Oficinas e borracharias', i: POI_ICONS.carrepair },
+  { k: 'carwash', n: 'Lava-rápidos', i: POI_ICONS.carwash },
+  { k: 'atm', n: 'Caixas eletrônicos', i: POI_ICONS.atm },
+  { k: 'post', n: 'Correios', i: POI_ICONS.post },
+  { k: 'lottery', n: 'Lotéricas', i: POI_ICONS.lottery },
+  { k: 'school', n: 'Escolas e universidades', i: POI_ICONS.school },
+  { k: 'worship', n: 'Igrejas e templos', i: POI_ICONS.worship },
+  { k: 'police', n: 'Delegacias e Guarda Municipal', i: POI_ICONS.police },
+  { k: 'ev', n: 'Recarga de carro elétrico', i: POI_ICONS.ev },
   { k: 'bank', n: 'Bancos', i: POI_ICONS.bank },
   { k: 'food', n: 'Restaurantes', i: POI_ICONS.food },
   { k: 'burger', n: 'Fast food', i: POI_ICONS.burger },
@@ -38,6 +51,10 @@ var catsOn = store.get('cwb.cats2', FILTERS.map(function (f) { return f.k; }));
 if (store.get('cwb.catsver', 1) < 3) {
   ['mall', 'pet', 'bus', 'pharmacy', 'fuel', 'hospital', 'gym', 'bar', 'hotel', 'parking'].forEach(function (k) { if (catsOn.indexOf(k) < 0) catsOn.push(k); });
   store.set('cwb.cats2', catsOn); store.set('cwb.catsver', 3);
+}
+if (store.get('cwb.catsver', 1) < 4) {
+  ['bakery', 'icecream', 'pizza', 'hair', 'carrepair', 'carwash', 'atm', 'post', 'lottery', 'school', 'worship', 'police', 'ev'].forEach(function (k) { if (catsOn.indexOf(k) < 0) catsOn.push(k); });
+  store.set('cwb.cats2', catsOn); store.set('cwb.catsver', 4);
 }
 function saveTasks() { store.set('cwb.tasks', tasks); }
 
@@ -121,6 +138,21 @@ var GL = {
   bar: '<path d="M4 4h16l-7 8v6h4v2H7v-2h4v-6z"/>',
   hotel: '<path d="M2 6h2v7h18v6h-2v-2H4v2H2z"/><circle cx="7.5" cy="9.5" r="2"/><path d="M11 8h8a3 3 0 0 1 3 3v1H11z"/>',
   parking: '<path fill-rule="evenodd" d="M4 3h16v18H4zm5 3v12h2.6v-4h2.2a4 4 0 0 0 0-8zm2.6 2.4h2a1.6 1.6 0 0 1 0 3.2h-2z"/>',
+  bread: '<path fill-rule="evenodd" d="M3 12c0-4 4-7 9-7s9 3 9 7c0 1.2-.8 2-1.8 2.2V19H4.8v-4.8C3.8 14 3 13.2 3 12zm5.2-4.4-1.7 3.6 1.4.6 1.7-3.6zm3.9-.6-1.4 3.8 1.4.5 1.4-3.8zm4.1.6-1.7 3.6 1.4.6 1.7-3.6z"/>',
+  icecream: '<circle cx="12" cy="7.8" r="5"/><path d="M7.4 11.2h9.2L12 22.2z"/>',
+  pizza: '<path fill-rule="evenodd" d="M12 22 2.8 5.6C5.5 3.9 8.6 3 12 3s6.5.9 9.2 2.6zM8.8 8.6a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zm5.8 1.2a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zM12 14.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8z"/>',
+  scissors: '<circle cx="6.5" cy="17.5" r="3" fill="none" stroke="#000" stroke-width="2.2"/><circle cx="17.5" cy="17.5" r="3" fill="none" stroke="#000" stroke-width="2.2"/><path d="M8.4 15.2 18 2.5M15.6 15.2 6 2.5" stroke="#000" stroke-width="2.4" stroke-linecap="round"/>',
+  wrench: '<path d="M21.3 6.4a5.4 5.4 0 0 1-7.1 6.1l-8 8a2.1 2.1 0 0 1-3-3l8-8A5.4 5.4 0 0 1 17.6 2.7l-3.2 3.2.6 3 3 .6z"/>',
+  carwash: '<path d="M7 1.8C6 3.4 5.2 4.4 5.2 5.3a1.8 1.8 0 0 0 3.6 0c0-.9-.8-1.9-1.8-3.5zM12 1C11 2.6 10.2 3.6 10.2 4.5a1.8 1.8 0 0 0 3.6 0c0-.9-.8-1.9-1.8-3.5zM17 1.8C16 3.4 15.2 4.4 15.2 5.3a1.8 1.8 0 0 0 3.6 0c0-.9-.8-1.9-1.8-3.5z"/><path fill-rule="evenodd" d="M5 14l1.5-3.4A1.6 1.6 0 0 1 8 9.5h8a1.6 1.6 0 0 1 1.5 1.1L19 14c1.2.2 2 1.1 2 2.2V20h-2v1a1.3 1.3 0 0 1-2.6 0v-1H7.6v1A1.3 1.3 0 0 1 5 21v-1H3v-3.8c0-1.1.8-2 2-2.2zm2.4-.1h9.2l-1-2.6H8.4z"/>',
+  atm: '<rect x="2.5" y="5" width="19" height="14" rx="2" fill="none" stroke="#000" stroke-width="1.9"/><path d="M14.8 9.4c-.5-.8-1.5-1.3-2.8-1.3-1.6 0-2.7.8-2.7 1.9s1 1.7 2.7 2.1 2.9.9 2.9 2.1-1.2 2-2.9 2c-1.4 0-2.5-.5-3-1.4M12 6.4v11.2" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round"/>',
+  mail: '<path fill-rule="evenodd" d="M2.5 5h19v14h-19zm2.4 2 7.1 5.6L19.1 7z"/>',
+  clover: '<circle cx="12" cy="6.8" r="3.7"/><circle cx="6.8" cy="12" r="3.7"/><circle cx="17.2" cy="12" r="3.7"/><circle cx="12" cy="17.2" r="3.7"/><path d="M14.5 15.5c1.5 2.5 3.4 4.4 6 5.6" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round"/>',
+  school: '<path d="M12 3.5 1.5 8.6 12 13.8l10.5-5.2z"/><path d="M5.8 11.2v4.6c1.7 1.6 3.9 2.5 6.2 2.5s4.5-.9 6.2-2.5v-4.6L12 14.3z"/><path d="M21 9.2v6.3" stroke="#000" stroke-width="1.7" stroke-linecap="round"/>',
+  worship: '<path d="M11 1.5h2V4h2.2v2H13v2.2l5 3.8V21h-4.2v-4.5a1.8 1.8 0 0 0-3.6 0V21H6v-9l5-3.8V6H8.8V4H11z"/>',
+  police: '<path fill-rule="evenodd" d="M12 2 4 5v6c0 5 3.4 9.2 8 11 4.6-1.8 8-6 8-11V5zm0 4.6 1.5 3 3.3.5-2.4 2.3.6 3.3-3-1.6-3 1.6.6-3.3-2.4-2.3 3.3-.5z"/>',
+  bolt: '<path d="M13.8 1.8 4.5 13.6H11l-1.6 8.6 9.3-11.8h-6.5z"/>',
+  flag: '<path d="M5 2h2v20H5z"/><path d="M8 3h11l-2.6 4.2L19 11.5H8z"/>',
+  trophy: '<path d="M7 3h10v2h3.5v2.5c0 2.6-2 4.6-4.4 4.9-.8 1.6-2.2 2.7-3.9 3V18h3.3v2.5H8.5V18h3.3v-2.6c-1.7-.3-3.1-1.4-3.9-3C5.5 12.1 3.5 10.1 3.5 7.5V5H7zm-1.5 4v.5c0 1.2.7 2.2 1.7 2.7C7.1 9.6 7 9 7 8.3V7zm13 0H17v1.3c0 .7-.1 1.3-.2 1.9 1-.5 1.7-1.5 1.7-2.7z"/>',
   plane: '<path d="M21 15.5v-2L13.5 9V4a1.5 1.5 0 0 0-3 0v5L3 13.5v2l7.5-2.3V18l-2 1.5V21l3.5-1 3.5 1v-1.5l-2-1.5v-4.8z"/>'
 };
 var GIMG = {};
@@ -151,6 +183,7 @@ function makeIcon(id) {
   x.fillStyle = '#' + bg; x.fill(path); x.shadowColor = 'transparent';
   var L = lum(bg);
   x.lineWidth = 1.2; x.strokeStyle = L > 0.85 ? '#1c2433' : L < 0.15 ? fg : 'rgba(255,255,255,.9)'; x.stroke(path);
+  if (p[5] === 'f') { x.lineWidth = 2.8; x.strokeStyle = '#2bbfae'; x.stroke(path); }
   if (g.indexOf('L:') === 0) {
     x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
     var txt = g.slice(2); x.font = '700 ' + (txt.length > 1 ? 14 : 18) + 'px Oswald, "Arial Narrow", Arial, sans-serif';
@@ -235,7 +268,7 @@ function start() {
   });
   map.on('load', function () {
     $('boot').style.opacity = 0; setTimeout(function () { $('boot').style.display = 'none'; }, 450);
-    renderVisited(); applyCats(); renderTour(); renderParks(); renderTasks(); setupOverture(); drawMask(); autoLocate(); renderZones(); loadZones(); groupBoot();
+    renderVisited(); applyCats(); renderTour(); renderFavs(); renderMeet(); loadBairros(); renderParks(); renderTasks(); setupOverture(); drawMask(); autoLocate(); renderZones(); loadZones(); groupBoot();
     applyTheme(true);
     if (!zonesOn) ['danger', 'danger-line'].forEach(function (l) { map.setLayoutProperty(l, 'visibility', 'none'); });
   });
@@ -269,7 +302,7 @@ function setupOverture() {
         paint: { 'fill-color': C.bld, 'fill-outline-color': C.bldEdge, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.5, 1] } }, 'vis');
       map.addLayer({ id: 'opoi', type: 'symbol', source: 'ovp', 'source-layer': 'place', minzoom: 14.5,
         filter: ['!=', OV_CAT, ''],
-        layout: { 'icon-image': ['step', ['zoom'], ['match', OV_CAT, ['shop', 'bus', 'parking'], '', OV_ICON], 16, OV_ICON], 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.8, 17, 1], 'icon-padding': 7,
+        layout: { 'icon-image': ['step', ['zoom'], ['match', OV_CAT, ['shop', 'bus', 'parking', 'atm'], '', OV_ICON], 16, OV_ICON], 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.8, 17, 1], 'icon-padding': 7,
           'text-field': ['step', ['zoom'], '', 17, ['coalesce', ['get', '@name'], '']], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9 },
         paint: { 'text-color': '#1c2433', 'text-halo-color': '#f4f6f9', 'text-halo-width': 1.5 } }, 'parks');
       ovOn = true; applyCats();
@@ -295,9 +328,9 @@ function showOvPoi(f) {
   var name = p['@name'] || 'Estabelecimento';
   var key = ovKey(raw.slice(0, raw.indexOf('altern') > -1 ? raw.indexOf('altern') : raw.length) || prim);
   showCard({ sel: { c: ll, pin: true }, icon: POI_ICONS[key] || POI_ICONS.shop, title: name, sub: prim ? prim.replace(/_/g, ' ') : 'Estabelecimento',
-    color: key === 'cloth' ? '#ee4f9b' : key.indexOf('fun') === 0 ? '#a98bf0' : '#cfd6e2', avBg: key === 'cloth' ? '#ee4f9b' : key.indexOf('fun') === 0 ? '#8a4fd8' : '#e9edf3',
+    color: catTint(key)[0], avBg: catTint(key)[1],
     rows: distRow(ll).concat(ovAddr(p) ? [['Endereço', ovAddr(p)]] : []).concat(ovPhone(p) ? [['Telefone', ovPhone(p)]] : []),
-    actions: [{ label: 'Iniciar trajeto', primary: true, fn: function () { routeTo(ll, name); } }, createHere(ll, name)] });
+    actions: [{ label: 'Iniciar trajeto', primary: true, fn: function () { routeTo(ll, name); } }, favAction(name, ll, key, POI_ICONS[key] || POI_ICONS.shop, function () { showOvPoi(f); }), createHere(ll, name)].concat(meetActs(ll, name)) });
 }
 function ovAddr(p) { try { var a = JSON.parse(p.addresses || '[]')[0]; return a ? [a.freeform, a.locality].filter(Boolean).join(', ') : ''; } catch (e) { return ''; } }
 function ovPhone(p) { try { var t = JSON.parse(p.phones || '[]')[0] || ''; var m = /^\+55(\d{2})(\d{4,5})(\d{4})$/.exec(t); return m ? '(' + m[1] + ') ' + m[2] + '-' + m[3] : t; } catch (e) { return ''; } }
@@ -346,6 +379,7 @@ function renderZones() {
       var ring = zonePoly[z.id] || hexagon([z.lon, z.lat], z.r);
       return { type: 'Feature', properties: { zn: z.id, op: 0.4 }, geometry: { type: 'Polygon', coordinates: [ring] } };
     }));
+  zoneFeats = f; f.forEach(function (x) { x.bb = ringBB(x.geometry.coordinates[0]); });
   map.getSource('danger').setData({ type: 'FeatureCollection', features: f });
 }
 /* contorno pelas ruas para ocorrências novas, calculado com as ruas já carregadas no mapa */
@@ -435,6 +469,7 @@ function renderVisited() {
 }
 function isVisited(k) { for (var i = 0; i < visited.length; i++) if (visited[i].properties.k === k) return true; return false; }
 function addVisit(g) {
+  try { var cc = centroid(g); if (cc) expMarkBlock(cc); } catch (e) {}
   var k = keyOf(g); if (!k || isVisited(k)) return false;
   visited.push({ type: 'Feature', properties: { k: k }, geometry: rnd(g) });
   store.set('cwb.visited', visited); renderVisited(); return true;
@@ -459,11 +494,11 @@ function renderParks() {
 function showPark(i) {
   var p = PARKS[i];
   showCard({ sel: { c: p.c, pin: true }, icon: 'ic|8a4fd8|ffffff|tree|0', title: p.n, sub: 'Parque' + (p.a >= 10000 ? ' · ' + (p.a / 10000).toFixed(p.a >= 100000 ? 0 : 1).replace('.', ',') + ' ha' : ''), color: '#a98bf0', avBg: '#8a4fd8',
-    rows: distRow(p.c), actions: [{ label: 'Iniciar trajeto', fn: function () { routeTo(p.c, p.n); } }, createHere(p.c, p.n)] });
+    rows: distRow(p.c), actions: [{ label: 'Iniciar trajeto', fn: function () { routeTo(p.c, p.n); } }, createHere(p.c, p.n)].concat(meetActs(p.c, p.n)) });
 }
 function renderTour() {
   map.getSource('tour').setData({ type: 'FeatureCollection', features: LANDMARKS.map(function (l, i) {
-    return { type: 'Feature', properties: { i: i, n: l.n, icon: 'ic|' + TOUR + '|' + l.g + '|0' }, geometry: { type: 'Point', coordinates: l.c } };
+    return { type: 'Feature', properties: { i: i, n: l.n, icon: tourIcon(l) }, geometry: { type: 'Point', coordinates: l.c } };
   }) });
 }
 function renderTasks() {
@@ -481,12 +516,16 @@ function renderTasks() {
 }
 
 /* ---------- atalhos dos lugares pessoais (canto superior direito) ---------- */
+var quickPlaces = [];
 function renderQuick(places) {
   var q = $('quick'); if (!q) return;
-  q.innerHTML = places.map(function (t) {
+  if (places) quickPlaces = places;
+  q.innerHTML = quickPlaces.map(function (t) {
     return '<button data-id="' + esc(t.id) + '" aria-label="Ir para ' + esc(t.title) + '" title="' + esc(t.title) + '"><img src="' + iconURL(taskIcon(t)) + '" alt=""><span>' + esc(t.title) + '</span></button>';
+  }).join('') + favs.map(function (f) {
+    return '<button data-fav="' + esc(f.k) + '" aria-label="Ir para ' + esc(f.n) + '" title="' + esc(f.n) + '"><img src="' + iconURL(favIcon(f.icon)) + '" alt=""><span>' + esc(f.n) + '</span></button>';
   }).join('');
-  q.style.display = places.length ? 'flex' : 'none';
+  q.style.display = quickPlaces.length || favs.length ? 'flex' : 'none';
 }
 
 /* ---------- painéis ---------- */
@@ -551,10 +590,10 @@ function hideCard() { if (openSheet === 'card') show(null); cardCtx = null; }
 function distRow(ll) { return me ? [['Distância', fmtDist(dist(me, ll))]] : []; }
 function createHere(c, title) { return { label: 'Criar tarefa aqui', fn: function () { openForm(null, { c: c, addr: title || '' }); } }; }
 
-var CAT_NAME = { mall: 'Shopping', pet: 'Pet shop', bus: 'Ponto de ônibus', pharmacy: 'Farmácia', fuel: 'Posto de combustível', hospital: 'Hospital ou clínica', gym: 'Academia', bar: 'Bar', hotel: 'Hospedagem', parking: 'Estacionamento',
+var CAT_NAME = { bakery: 'Padaria', icecream: 'Sorveteria', pizza: 'Pizzaria', hair: 'Barbearia ou salão', carrepair: 'Oficina mecânica', carwash: 'Lava-rápido', atm: 'Caixa eletrônico', post: 'Correios', lottery: 'Lotérica', school: 'Escola', worship: 'Igreja ou templo', police: 'Delegacia', ev: 'Recarga de carro elétrico', mall: 'Shopping', pet: 'Pet shop', bus: 'Ponto de ônibus', pharmacy: 'Farmácia', fuel: 'Posto de combustível', hospital: 'Hospital ou clínica', gym: 'Academia', bar: 'Bar', hotel: 'Hospedagem', parking: 'Estacionamento',
   cloth: 'Loja de roupas', shop: 'Loja', market: 'Mercado', cafe: 'Cafeteria', bank: 'Banco', food: 'Restaurante', burger: 'Fast food',
   'fun-tree': 'Parque', 'fun-paw': 'Zoológico', 'fun-film': 'Cinema e teatro', 'fun-pin': 'Boliche', 'fun-fish': 'Pesca', 'fun-ball': 'Lazer e esporte' };
-var SUB = { bus_stop: 'Ponto de ônibus', bus_station: 'Terminal de ônibus', veterinary: 'Veterinário', clinic: 'Clínica', hospital: 'Hospital', pub: 'Pub', nightclub: 'Balada', motel: 'Motel', hostel: 'Hostel', guest_house: 'Pousada', hotel: 'Hotel', fuel: 'Posto de combustível', pharmacy: 'Farmácia', chemist: 'Drogaria', fitness_centre: 'Academia', parking: 'Estacionamento',
+var SUB = { hairdresser: 'Cabeleireiro', beauty: 'Salão de beleza', barber: 'Barbearia', car_repair: 'Oficina mecânica', tyres: 'Borracharia', car_parts: 'Autopeças', car_wash: 'Lava-rápido', post_office: 'Correios', lottery: 'Lotérica', school: 'Escola', college: 'Faculdade', university: 'Universidade', kindergarten: 'Educação infantil', place_of_worship: 'Igreja ou templo', police: 'Polícia', charging_station: 'Recarga de carro elétrico', atm: 'Caixa eletrônico', ice_cream: 'Sorveteria', bus_stop: 'Ponto de ônibus', bus_station: 'Terminal de ônibus', veterinary: 'Veterinário', clinic: 'Clínica', hospital: 'Hospital', pub: 'Pub', nightclub: 'Balada', motel: 'Motel', hostel: 'Hostel', guest_house: 'Pousada', hotel: 'Hotel', fuel: 'Posto de combustível', pharmacy: 'Farmácia', chemist: 'Drogaria', fitness_centre: 'Academia', parking: 'Estacionamento',
   supermarket: 'Supermercado', convenience: 'Conveniência', greengrocer: 'Hortifrúti', butcher: 'Açougue', bakery: 'Padaria', cafe: 'Cafeteria',
   restaurant: 'Restaurante', fast_food: 'Fast food', bank: 'Banco', clothes: 'Roupas', shoes: 'Calçados', boutique: 'Boutique', jewelry: 'Joalheria', mall: 'Shopping',
   books: 'Livraria', gift: 'Presentes', furniture: 'Móveis', mobile_phone: 'Celulares', electronics: 'Eletrônicos', hardware: 'Ferragens',
@@ -563,6 +602,13 @@ var SUB = { bus_stop: 'Ponto de ônibus', bus_station: 'Terminal de ônibus', ve
   cinema: 'Cinema', theatre: 'Teatro', bowling_alley: 'Boliche', fishing: 'Pesqueiro', sports_centre: 'Centro esportivo', stadium: 'Estádio',
   swimming_pool: 'Piscina', playground: 'Parquinho', billiards: 'Sinuca', amusement_arcade: 'Fliperama', golf: 'Golfe', miniature_golf: 'Minigolfe' };
 
+function catTint(cat) {
+  if (cat === 'cloth' || cat === 'hair') return ['#ee4f9b', '#ee4f9b'];
+  if (String(cat).indexOf('fun') === 0) return ['#a98bf0', '#8a4fd8'];
+  if (cat === 'police') return ['#7ea6f2', '#2f6fd6'];
+  if (cat === 'ev') return ['#5fd3a0', '#1f9d6b'];
+  return ['#cfd6e2', '#e9edf3'];
+}
 function showPoi(f) {
   var p = f.properties, cat = poiCat(p), ll = f.geometry.coordinates;
   var name = p['name:pt'] || p.name || CAT_NAME[cat];
@@ -570,22 +616,27 @@ function showPoi(f) {
   var v = !!poiVisited[k];
   showCard({ sel: { c: ll, pin: true },
     icon: POI_ICONS[cat], title: name, sub: SUB[p.subclass] || CAT_NAME[cat],
-    color: cat === 'cloth' ? '#ee4f9b' : cat.indexOf('fun') === 0 ? '#a98bf0' : '#cfd6e2', avBg: cat === 'cloth' ? '#ee4f9b' : cat.indexOf('fun') === 0 ? '#8a4fd8' : '#e9edf3',
-    rows: distRow(ll).concat([['Situação', v ? 'Visitado' : 'Não visitado', v ? 'okc' : '']]),
+    color: catTint(cat)[0], avBg: catTint(cat)[1],
+    rows: distRow(ll).concat([['Situação', v ? 'Visitado' : 'Não visitado', v ? 'okc' : '']]).concat(isFav(favKey(name, ll)) ? [['Favorito', 'Sim', 'okc']] : []),
     actions: [
       { label: 'Iniciar trajeto', primary: true, fn: function () { routeTo(ll, name); } },
       { label: v ? 'Desmarcar visita' : 'Marcar como visitado', fn: function () {
         if (v) delete poiVisited[k]; else { poiVisited[k] = Date.now(); var b = bldAt(ll); if (b) addVisit(b.geometry); }
         store.set('cwb.poivisit', poiVisited); showPoi(f);
       } },
+      favAction(name, ll, cat, POI_ICONS[cat], function () { showPoi(f); }),
       createHere(ll, name)
-    ]
+    ].concat(meetActs(ll, name))
   });
 }
 function showTour(i) {
   var l = LANDMARKS[i];
-  showCard({ sel: { c: l.c, pin: true }, icon: 'ic|' + TOUR + '|' + l.g + '|0', title: l.n, sub: 'Ponto turístico', color: '#f2c230', avBg: '#f2c230', desc: l.d, rows: distRow(l.c),
-    actions: [{ label: 'Iniciar trajeto', primary: true, fn: function () { routeTo(l.c, l.n); } }, createHere(l.c, l.n)] });
+  var got = isCol(l);
+  showCard({ sel: { c: l.c, pin: true }, icon: tourIcon(l), title: l.n, sub: 'Ponto turístico', color: '#f2c230', avBg: got ? '#f2c230' : '#6b7385', desc: l.d,
+    rows: distRow(l.c).concat([['Situação', got ? 'Descoberto ' + fmtDay(collected[l.n]) : 'Ainda não descoberto', got ? 'okc' : ''], ['Coleção', colCount() + ' de ' + LANDMARKS.length]]),
+    actions: [{ label: 'Iniciar trajeto', primary: true, fn: function () { routeTo(l.c, l.n); } },
+      { label: got ? 'Desmarcar descoberta' : 'Já estive aqui', fn: function () { if (got) { delete collected[l.n]; store.set('cwb.collected', collected); renderTour(); } else collect(i, false); showTour(i); } },
+      createHere(l.c, l.n)].concat(meetActs(l.c, l.n)) });
 }
 function showBld(f, ll) {
   var k = f.properties.k || keyOf(f.geometry), v = isVisited(k), c = [ll.lng, ll.lat];
@@ -636,7 +687,7 @@ function setWaypoint(ll, title, sub) {
       { label: 'Iniciar trajeto', primary: true, fn: function () { routeTo(c, title || 'Ponto marcado'); } },
       { label: 'Criar tarefa aqui', primary: true, fn: function () { openForm(null, { c: c, addr: title ? title + (sub ? ', ' + sub : '') : '' }); } },
       { label: 'Remover ponto', fn: function () { hideCard(); } }
-    ]
+    ].concat(meetActs(c, title || 'Ponto marcado'))
   });
 }
 function findTask(id) { for (var i = 0; i < tasks.length; i++) if (tasks[i].id === id) return tasks[i]; return null; }
@@ -660,7 +711,9 @@ function showTask(id) {
   if (t.type !== 'place') acts.push({ label: t.type === 'danger' ? (t.done ? 'Reativar alerta' : 'Encerrar alerta') : (t.done ? 'Reabrir' : 'Concluir'), fn: function () {
     t.done = !t.done; t.doneAt = t.done ? Date.now() : null; t.updated = Date.now(); pushTask(t);
     if (!t.done && t.type === 'danger' && t.until && t.until < Date.now()) t.until = Date.now() + 24 * 3600e3;
-    saveTasks(); renderTasks(); showTask(t.id); if (t.done) toast(t.type === 'danger' ? 'Alerta encerrado' : 'Tarefa concluída');
+    saveTasks(); renderTasks(); showTask(t.id);
+    if (t.done && t.type !== 'danger') { hideCard(); banner('Missão cumprida', t.title, TYPES[t.type] ? TYPES[t.type].label : ''); }
+    else if (t.done) toast('Alerta encerrado');
   } });
   acts.push({ label: 'Editar', fn: function () { openForm(t); } });
   var TC = { main: ['#ee4f9b', '#ee4f9b'], side: ['#ee4f9b', '#141518'], act: ['#a98bf0', '#8a4fd8'], place: ['#2bbfae', '#2bbfae'] }[t.type] || ['#e8458f', '#e8458f'];
@@ -879,21 +932,22 @@ function routeTo(dest, label, from, reroute) {
   if (!org) { toast('Ative sua localização para traçar a rota'); routeDest = { c: dest, l: label }; startLocate(false); return; }
   routeDest = null;
   if (!reroute) { $('rinfo').textContent = 'Calculando…'; $('rbar').style.display = 'flex'; }
-  fetch('https://router.project-osrm.org/route/v1/driving/' + org[0] + ',' + org[1] + ';' + dest[0] + ',' + dest[1] + '?overview=full&geometries=geojson&steps=true')
-    .then(function (r) { return r.json(); })
-    .then(function (j) {
-      var rt = j.routes && j.routes[0]; if (!rt) throw new Error('sem rota');
+  var avoid = !!(reroute && NAV && NAV.avoid);
+  (avoid ? safestRoute(org, dest).then(function (b) { return b.rt; }) : osrm([org, dest]).then(function (rs) { return rs[0]; }))
+    .then(function (rt) {
+      if (!rt) throw new Error('sem rota');
       map.getSource('route').setData({ type: 'Feature', properties: {}, geometry: rt.geometry });
       $('rinfo').textContent = (label ? label + ' · ' : '') + fmtDist(rt.distance) + ' · ' + fmtTime(rt.duration);
       activeRoute = { label: label, dist: rt.distance, time: rt.duration }; if (panelOpen() && ptab === 'rota') renderPanel();
       if (!reroute) setSel(dest, !!(cardCtx && cardCtx.sel && cardCtx.sel.pin && cardCtx.sel.c[0] === dest[0] && cardCtx.sel.c[1] === dest[1]), true);
       startNav(rt, dest, label, !from && !!me);
-      if (!reroute) say('Trajeto iniciado' + (label ? ' até ' + label : ''));
+      NAV.avoid = avoid; NAV.hits = routeZones(rt.geometry.coordinates);
+      if (!reroute) { say('Trajeto iniciado' + (label ? ' até ' + label : '') + (NAV.hits.length ? '. Atenção: o trajeto passa por zona de perigo' : '')); zoneWarn(NAV.hits); }
     })
     .catch(function () { $('rbar').style.display = 'none'; if (!reroute) toast('Não foi possível calcular a rota agora'); });
 }
 var activeRoute = null;
-function clearRoute() { if (NAV) { var n = NAV; NAV = null; document.documentElement.classList.remove('navmode'); try { map.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } }); } catch (e) {} } map.getSource('route').setData({ type: 'FeatureCollection', features: [] }); $('rbar').style.display = 'none'; activeRoute = null; clearSel(true); if (panelOpen() && ptab === 'rota') renderPanel(); }
+function clearRoute() { if (NAV) { var n = NAV; NAV = null; document.documentElement.classList.remove('navmode'); try { map.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } }); } catch (e) {} } map.getSource('route').setData({ type: 'FeatureCollection', features: [] }); $('rbar').style.display = 'none'; activeRoute = null; clearSel(true); zoneWarn(null); if (panelOpen() && ptab === 'rota') renderPanel(); }
 
 /* ---------- dia e noite ---------- */
 var themeMode = store.get('cwb.theme', 'auto'), themeNow = 'dia';
@@ -986,7 +1040,7 @@ function startNav(rt, dest, label, live) {
   navUpdate(true);
 }
 function endNav(msg) {
-  if (!NAV) return;
+  if (!NAV) return; zoneWarn(null);
   NAV = null; document.documentElement.classList.remove('navmode'); keepAwake(false);
   try { map.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 800 }); } catch (e) {}
   setTimeout(function () { try { map.setMaxPitch(0); } catch (e) {} }, 900);
@@ -995,6 +1049,7 @@ function endNav(msg) {
 function navUpdate(first) {
   if (!NAV) return;
   var pos = NAV.live && me ? me : NAV.coords[0], pr = projectOnRoute(pos), along = pr.along;
+  navZoneCheck(along);
   var remain = Math.max(0, NAV.total - along), secs = NAV.dur * (NAV.total ? remain / NAV.total : 0);
   var next = null, idx = -1;
   for (var i = 0; i < NAV.steps.length; i++) if (NAV.steps[i].along > along + 8 && NAV.steps[i].type !== 'depart') { next = NAV.steps[i]; idx = i; break; }
@@ -1108,6 +1163,8 @@ function onPos(p) {
   else if (follow && !picking()) map.easeTo({ center: me, duration: 700 });
   if (routeDest) routeTo(routeDest.c, routeDest.l);
   autoMark(p.coords.accuracy);
+  if (rawAcc <= 45) { expMark(me); checkCollect(); }
+  checkArea();
   pushLoc(p.coords.accuracy, p.coords.heading);
 }
 function onPosErr(e) {
@@ -1247,6 +1304,352 @@ function searchKeys(e) {
   } else if (e.key === 'Escape') { box.style.display = 'none'; }
 }
 
+/* ---------- favoritos (contorno verde-água e acesso rápido) ---------- */
+var favs = store.get('cwb.favs', []);
+function favKey(n, c) { return n + '@' + c[0].toFixed(5) + ',' + c[1].toFixed(5); }
+function findFav(k) { for (var i = 0; i < favs.length; i++) if (favs[i].k === k) return favs[i]; return null; }
+function isFav(k) { return !!findFav(k); }
+function favIcon(icon) { var p = String(icon || POI_ICONS.shop).split('|').slice(0, 5); while (p.length < 5) p.push('0'); return p.join('|') + '|f'; }
+function favAction(name, ll, cat, icon, refresh) {
+  var k = favKey(name, ll), on = isFav(k);
+  return { label: on ? 'Remover dos favoritos' : 'Favoritar', fn: function () {
+    if (on) favs = favs.filter(function (f) { return f.k !== k; });
+    else favs.push({ k: k, n: name, c: ll, cat: cat, icon: icon });
+    store.set('cwb.favs', favs); renderFavs(); renderQuick();
+    toast(on ? 'Removido dos favoritos' : name + ' agora está nos favoritos');
+    if (refresh) refresh();
+  } };
+}
+function renderFavs() {
+  if (!map || !map.getSource('favs')) return;
+  map.getSource('favs').setData({ type: 'FeatureCollection', features: favs.map(function (f) {
+    return { type: 'Feature', properties: { k: f.k, n: f.n, icon: favIcon(f.icon) }, geometry: { type: 'Point', coordinates: f.c } };
+  }) });
+}
+function showFav(k) {
+  var f = findFav(k); if (!f) return;
+  var t = catTint(f.cat);
+  showCard({ sel: { c: f.c, pin: true }, icon: f.icon, title: f.n, sub: 'Favorito · ' + (CAT_NAME[f.cat] || 'Local'), color: '#2bbfae', avBg: t[1],
+    rows: distRow(f.c),
+    actions: [{ label: 'Iniciar trajeto', primary: true, fn: function () { routeTo(f.c, f.n); } },
+      favAction(f.n, f.c, f.cat, f.icon, function () { hideCard(); }), createHere(f.c, f.n)].concat(meetActs(f.c, f.n)) });
+}
+
+/* ---------- pontos turísticos como colecionáveis ---------- */
+var collected = store.get('cwb.collected', {});
+function isCol(l) { return !!collected[l.n]; }
+function colCount() { return LANDMARKS.filter(isCol).length; }
+function tourIcon(l) { return isCol(l) ? 'ic|' + TOUR + '|' + l.g + '|0' : 'ic|6b7385|d9dee7|' + l.g + '|0'; }
+function fmtDay(ts) { if (!ts) return ''; var d = new Date(ts); return 'em ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear(); }
+function collect(i, auto) {
+  var l = LANDMARKS[i]; if (!l || isCol(l)) return;
+  collected[l.n] = Date.now(); store.set('cwb.collected', collected); renderTour();
+  banner('Ponto turístico descoberto', l.n, colCount() + ' de ' + LANDMARKS.length + ' descobertos', 'gold');
+  if (panelOpen() && (ptab === 'locais' || ptab === 'progresso')) renderPanel();
+}
+function checkCollect() {
+  if (!me) return;
+  LANDMARKS.forEach(function (l, i) { if (!isCol(l) && dist(me, l.c) < 120) collect(i, true); });
+}
+
+/* ---------- faixa no estilo do jogo (missão cumprida, descobertas) ---------- */
+var bannerT = null;
+function banner(title, sub, small, tone) {
+  var b = $('banner'); if (!b) return;
+  b.className = 'show' + (tone ? ' ' + tone : '');
+  b.innerHTML = '<div class="bt">' + esc(title) + '</div>' + (sub ? '<div class="bs">' + esc(sub) + '</div>' : '') + (small ? '<div class="bx">' + esc(small) + '</div>' : '');
+  try { navigator.vibrate && navigator.vibrate([60, 40, 120]); } catch (e) {}
+  clearTimeout(bannerT); bannerT = setTimeout(function () { b.className = ''; }, 4200);
+}
+var areaT = null;
+function areaName(name, sub) {
+  var a = $('area'); if (!a) return;
+  a.innerHTML = '<b>' + esc(name) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '');
+  a.className = 'show'; clearTimeout(areaT); areaT = setTimeout(function () { a.className = ''; }, 4500);
+}
+
+/* ---------- exploração por bairro (ruas percorridas em quadrículas de 100 m) ---------- */
+var EXP = null, expCity = null, curBairro = -1, expDirty = false, lastExpPt = null;
+var explored = {}; (store.get('cwb.exp', []) || []).forEach(function (id) { explored[id] = 1; });
+function loadBairros() {
+  fetch('bairros.json').then(function (r) { return r.json(); }).then(function (j) {
+    var g = j.grid, cellB = new Map(), B = j.b.map(function (b, bi) {
+      var ids = [], acc = 0; b.c.split(',').forEach(function (h) { acc += parseInt(h, 16); ids.push(acc); cellB.set(acc, bi); });
+      var polys = b.t === 'P' ? [b.p] : b.p, bb = [180, 90, -180, -90];
+      polys.forEach(function (pl) { pl[0].forEach(function (c) { bb[0] = Math.min(bb[0], c[0]); bb[1] = Math.min(bb[1], c[1]); bb[2] = Math.max(bb[2], c[0]); bb[3] = Math.max(bb[3], c[1]); }); });
+      return { n: b.n, m: b.m, polys: polys, bb: bb, total: ids.length, got: 0, mid: [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2] };
+    });
+    EXP = { g: g, b: B, cell: cellB };
+    Object.keys(explored).forEach(function (id) { var bi = cellB.get(+id); if (bi != null) B[bi].got++; else delete explored[id]; });
+    if (!store.get('cwb.expvis', false)) { visited.forEach(function (f) { var c = centroid(f.geometry); if (c) expMarkBlock(c, true); }); store.set('cwb.expvis', true); }
+    if (me) { expMark(me); checkArea(); }
+    if (panelOpen() && ptab === 'progresso') renderPanel();
+  }).catch(function () {});
+}
+function cellOf(c) { var g = EXP.g; return Math.floor((c[1] - g[1]) / g[3]) * g[4] + Math.floor((c[0] - g[0]) / g[2]); }
+function expAdd(id) {
+  if (explored[id]) return false;
+  var bi = EXP.cell.get(id); if (bi == null) return false;
+  explored[id] = 1; EXP.b[bi].got++; expDirty = true;
+  var b = EXP.b[bi], pct = Math.floor(100 * b.got / b.total), prev = Math.floor(100 * (b.got - 1) / b.total);
+  [25, 50, 75, 100].forEach(function (m) { if (pct >= m && prev < m) banner(m === 100 ? 'Bairro completo' : m + '% explorado', b.n, b.m, 'gold'); });
+  return true;
+}
+function expAround(c) {
+  var k = Math.cos(c[1] * Math.PI / 180) * 111320, r = 45;
+  [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].forEach(function (o) { expAdd(cellOf([c[0] + o[0] / k, c[1] + o[1] / 110540])); });
+}
+function expMark(c) {
+  if (!EXP || !c) return;
+  if (lastExpPt) {
+    var d = dist(lastExpPt, c);
+    if (d > 15 && d < 2500) { var n = Math.ceil(d / 40); for (var i = 1; i < n; i++) expAround([lastExpPt[0] + (c[0] - lastExpPt[0]) * i / n, lastExpPt[1] + (c[1] - lastExpPt[1]) * i / n]); }
+    else if (d <= 15) return;
+  }
+  expAround(c); lastExpPt = c.slice(); expSave();
+}
+function expMarkBlock(c, quiet) {
+  if (!EXP) return;
+  var k = Math.cos(c[1] * Math.PI / 180) * 111320;
+  for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) {
+    var id = cellOf([c[0] + dx * 100 / k, c[1] + dy * 100 / 110540]);
+    if (quiet) { if (!explored[id] && EXP.cell.has(id)) { explored[id] = 1; EXP.b[EXP.cell.get(id)].got++; expDirty = true; } }
+    else expAdd(id);
+  }
+  expSave();
+}
+var expSaveT = null;
+function expSave() {
+  if (!expDirty || expSaveT) return;
+  expSaveT = setTimeout(function () { expSaveT = null; expDirty = false; store.set('cwb.exp', Object.keys(explored).map(Number)); if (panelOpen() && ptab === 'progresso') renderPanel(); }, 15000);
+}
+function inPoly(c, polys) {
+  for (var p = 0; p < polys.length; p++) {
+    var inside = false, rings = polys[p];
+    for (var r = 0; r < rings.length; r++) { if (ptIn(c, rings[r])) inside = !inside; }
+    if (inside) return true;
+  }
+  return false;
+}
+function ptIn(c, ring) {
+  var ins = false;
+  for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    var xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+    if (((yi > c[1]) !== (yj > c[1])) && (c[0] < (xj - xi) * (c[1] - yi) / (yj - yi) + xi)) ins = !ins;
+  }
+  return ins;
+}
+function bairroAt(c) {
+  if (!EXP) return -1;
+  for (var i = 0; i < EXP.b.length; i++) { var b = EXP.b[i]; if (c[0] >= b.bb[0] && c[0] <= b.bb[2] && c[1] >= b.bb[1] && c[1] <= b.bb[3] && inPoly(c, b.polys)) return i; }
+  return -1;
+}
+var areaCheckT = 0;
+function checkArea() {
+  if (!EXP || !me || Date.now() - areaCheckT < 4000) return;
+  areaCheckT = Date.now();
+  var bi = bairroAt(me);
+  if (bi !== curBairro) {
+    curBairro = bi;
+    if (bi > -1) { var b = EXP.b[bi]; areaName(b.n, b.m + ' · ' + pctOf(b) + '% explorado'); }
+  }
+}
+function pctOf(b) { return b.total ? Math.floor(100 * b.got / b.total) : 0; }
+function cityStats() {
+  var o = {}; EXP.b.forEach(function (b, i) { var c = o[b.m] = o[b.m] || { m: b.m, got: 0, total: 0, list: [] }; c.got += b.got; c.total += b.total; c.list.push(i); });
+  return ['Curitiba', 'São José dos Pinhais', 'Campo Largo', 'Criciúma'].map(function (m) { return o[m]; }).filter(Boolean);
+}
+function bar(p) { return '<span class="pbar"><i style="width:' + Math.max(p > 0 ? 2 : 0, Math.min(100, p)) + '%"></i></span>'; }
+function progressHTML() {
+  var h = '';
+  var doneT = tasks.filter(function (t) { return t.done && t.type !== 'place'; }).length;
+  h += '<div class="psec">Resumo</div>';
+  h += prow({ t: 'Pontos turísticos', s: colCount() + ' de ' + LANDMARKS.length + ' descobertos', icon: '<img src="' + iconURL('ic|' + TOUR + '|star|0') + '" alt="">', data: 'data-t2="locais"', right: CHEV });
+  h += prow({ t: 'Missões cumpridas', s: doneT ? doneT + (doneT === 1 ? ' missão' : ' missões') : 'Nenhuma ainda', icon: '<img src="' + iconURL('ic|ee4f9b|111111|trophy|0') + '" alt="">', data: 'data-t2="missoes"', right: CHEV });
+  if (!EXP) return h + '<p class="info">Carregando os bairros…</p>';
+  if (curBairro > -1) { var cb = EXP.b[curBairro]; h += '<div class="psec">Você está em</div>' + prow({ t: cb.n + ' · ' + pctOf(cb) + '%', s: cb.m, icon: '<img src="' + iconURL('ic|2bbfae|ffffff|home|0') + '" alt="">', data: 'data-bairro="' + curBairro + '"', right: bar(pctOf(cb)) }); }
+  h += '<div class="psec">Exploração por cidade</div><p class="info">Sobe conforme você percorre as ruas (a pé ou de carro) e marca construções como visitadas.</p>';
+  cityStats().forEach(function (c) {
+    var p = c.total ? Math.floor(1000 * c.got / c.total) / 10 : 0, open = expCity === c.m;
+    h += prow({ t: c.m + ' · ' + String(p).replace('.', ',') + '%', s: c.list.length + ' bairros · toque para ' + (open ? 'fechar' : 'ver'), icon: '<img src="' + iconURL('ic|1d2232|f2c230|flag|0') + '" alt="">', data: 'data-city="' + esc(c.m) + '"', right: bar(p) });
+    if (open) h += c.list.slice().sort(function (a, b) { return (EXP.b[b].got / EXP.b[b].total) - (EXP.b[a].got / EXP.b[a].total) || EXP.b[a].n.localeCompare(EXP.b[b].n); }).map(function (i) {
+      var b = EXP.b[i], q = pctOf(b);
+      return prow({ t: b.n, s: q + '% explorado', cls: 'sub' + (q ? '' : ' dim'), data: 'data-bairro="' + i + '"', right: bar(q) });
+    }).join('');
+  });
+  return h;
+}
+
+/* ---------- zonas de perigo no trajeto ---------- */
+var zoneFeats = [];
+function ringBB(r) { var b = [180, 90, -180, -90]; r.forEach(function (c) { b[0] = Math.min(b[0], c[0]); b[1] = Math.min(b[1], c[1]); b[2] = Math.max(b[2], c[0]); b[3] = Math.max(b[3], c[1]); }); return b; }
+function zoneName(f) { var p = f.properties; if (p.zs != null && RISK[p.zs]) return RISK[p.zs].n; var n = null; newsZones.forEach(function (z) { if (z.id === p.zn) n = z.place; }); return n || 'zona de perigo'; }
+function routeZones(cs) {
+  var hits = [], seen = {}, along = 0;
+  if (!zonesOn || !zoneFeats.length) return hits;
+  for (var i = 0; i < cs.length; i++) {
+    if (i) along += dist(cs[i - 1], cs[i]);
+    var pts = [cs[i]];
+    if (i) { var d = dist(cs[i - 1], cs[i]), n = Math.floor(d / 25); for (var k = 1; k < n; k++) pts.push([cs[i - 1][0] + (cs[i][0] - cs[i - 1][0]) * k / n, cs[i - 1][1] + (cs[i][1] - cs[i - 1][1]) * k / n]); }
+    for (var q = 0; q < pts.length; q++) {
+      var c = pts[q];
+      for (var z = 0; z < zoneFeats.length; z++) {
+        var f = zoneFeats[z], b = f.bb;
+        if (seen[z] || c[0] < b[0] || c[0] > b[2] || c[1] < b[1] || c[1] > b[3]) continue;
+        if (ptIn(c, f.geometry.coordinates[0])) { seen[z] = 1; hits.push({ z: z, name: zoneName(f), along: along, c: c }); }
+      }
+    }
+  }
+  return hits;
+}
+function osrm(pts, extra) {
+  return fetch('https://router.project-osrm.org/route/v1/driving/' + pts.map(function (p) { return p[0] + ',' + p[1]; }).join(';') + '?overview=full&geometries=geojson&steps=true' + (extra || ''))
+    .then(function (r) { return r.json(); }).then(function (j) { return (j && j.routes) || []; });
+}
+function zoneOut(h, cs) {
+  var f = zoneFeats[h.z], ring = f.geometry.coordinates[0], c = [0, 0];
+  ring.forEach(function (p) { c[0] += p[0]; c[1] += p[1]; }); c = [c[0] / ring.length, c[1] / ring.length];
+  var R = 0; ring.forEach(function (p) { R = Math.max(R, dist(c, p)); });
+  var pr = projectPts(cs, h.c), a = cs[Math.max(0, pr - 1)], b = cs[Math.min(cs.length - 1, pr + 1)];
+  var k = Math.cos(c[1] * Math.PI / 180) * 111320, vx = (b[0] - a[0]) * k, vy = (b[1] - a[1]) * 110540, L = Math.hypot(vx, vy) || 1, off = R + 300;
+  var nx = -vy / L, ny = vx / L;
+  return [[c[0] + nx * off / k, c[1] + ny * off / 110540], [c[0] - nx * off / k, c[1] - ny * off / 110540]];
+}
+function projectPts(cs, c) { var best = 0, bd = 1e12; for (var i = 0; i < cs.length; i++) { var d = dist(cs[i], c); if (d < bd) { bd = d; best = i; } } return best; }
+function safestRoute(org, dest) {
+  var score = function (rt) { var h = routeZones(rt.geometry.coordinates); return { rt: rt, hits: h, s: h.length * 1e6 + rt.duration }; };
+  return osrm([org, dest], '&alternatives=3').then(function (rs) {
+    var all = rs.map(score).sort(function (a, b) { return a.s - b.s; });
+    if (!all.length) throw new Error('sem rota');
+    if (!all[0].hits.length) return all[0];
+    var vias = zoneOut(all[0].hits[0], all[0].rt.geometry.coordinates);
+    return Promise.all(vias.map(function (v) { return osrm([org, v, dest]).catch(function () { return []; }); })).then(function (more) {
+      more.forEach(function (rs2) { if (rs2[0]) all.push(score(rs2[0])); });
+      all.sort(function (a, b) { return a.s - b.s; });
+      return all[0];
+    });
+  });
+}
+function zoneWarn(hits) {
+  var w = $('zwarn'); if (!w) return;
+  if (!hits || !hits.length) { w.style.display = 'none'; return; }
+  var names = hits.map(function (h) { return h.name; }).filter(function (n, i, a) { return a.indexOf(n) === i; });
+  w.innerHTML = '<div class="zt"><svg width="20" height="20" viewBox="0 0 24 24"><g fill="#fff">' + GL.alert + '</g></svg><span>O trajeto passa por ' + (names.length === 1 ? 'uma zona de perigo: ' : names.length + ' zonas de perigo: ') + esc(names.slice(0, 3).join(', ')) + '</span></div>' +
+    '<div class="za"><button class="btn p" id="zavoid">Desviar</button><button class="btn" id="zkeep">Seguir assim</button></div>';
+  w.style.display = 'block';
+  $('zavoid').onclick = function () { w.innerHTML = '<div class="zt"><span>Procurando um caminho por fora…</span></div>'; avoidZones(); };
+  $('zkeep').onclick = function () { w.style.display = 'none'; };
+}
+function avoidZones() {
+  if (!NAV) return;
+  var org = NAV.live && me ? me : NAV.coords[0], dest = NAV.dest, label = NAV.label, live = NAV.live;
+  safestRoute(org, dest).then(function (best) {
+    var before = NAV ? (NAV.hits || []).length : 0;
+    if (best.hits.length >= before) { $('zwarn').innerHTML = '<div class="zt"><span>Não há caminho razoável que evite todas as zonas. Siga com atenção.</span></div>'; setTimeout(function () { zoneWarn(null); }, 5000); }
+    else { zoneWarn(null); toast(best.hits.length ? 'Rota alterada: passa por menos zonas de perigo' : 'Rota alterada para evitar as zonas de perigo'); }
+    if (best.hits.length < before) {
+      map.getSource('route').setData({ type: 'Feature', properties: {}, geometry: best.rt.geometry });
+      activeRoute = { label: label, dist: best.rt.distance, time: best.rt.duration };
+      startNav(best.rt, dest, label, live); NAV.avoid = true; NAV.hits = best.hits;
+      say('Rota alterada para evitar zonas de perigo');
+    }
+  }).catch(function () { $('zwarn').innerHTML = '<div class="zt"><span>Não foi possível calcular o desvio agora.</span></div>'; setTimeout(function () { zoneWarn(null); }, 4000); });
+}
+function navZoneCheck(along) {
+  if (!NAV || !NAV.live || !NAV.hits) return;
+  NAV.hits.forEach(function (h, i) {
+    if (!NAV.zwarned) NAV.zwarned = {};
+    if (!NAV.zwarned[i] && h.along - along < 300 && h.along - along > -50) { NAV.zwarned[i] = 1; toast('Atenção: zona de perigo à frente (' + h.name + ')'); say('Atenção, zona de perigo à frente'); }
+  });
+}
+
+/* ---------- ponto de encontro do grupo ---------- */
+var meet = store.get('cwb.meet', null), meetEta = {}, meetArr = {}, meetBusy = false;
+function meetActs(c, title) { return inGroup() ? [{ label: 'Marcar encontro aqui', fn: function () { setMeet(c, title); } }] : []; }
+function setMeet(c, title) {
+  if (!inGroup()) { toast('Entre em um grupo para marcar um encontro'); return; }
+  if (meet && meet.id) pushDelete(meet);
+  meet = { id: 'meet-' + uid(), type: 'meet', c: [+c[0].toFixed(6), +c[1].toFixed(6)], title: title || 'Ponto de encontro', author: myId(), shared: true, assignees: ['all'], at: Date.now(), updated: Date.now() };
+  meetEta = {}; meetArr = {}; if (me && dist(me, meet.c) < 60) meetArr[myId() || 'eu'] = 1;
+  store.set('cwb.meet', meet); pushTask(meet); renderMeet(); showMeet(); meetTick(true);
+  toast('Ponto de encontro enviado ao grupo');
+}
+function endMeet() {
+  if (meet) pushDelete(meet);
+  meet = null; meetEta = {}; meetArr = {}; store.set('cwb.meet', null); renderMeet(); hideCard();
+  if (panelOpen() && ptab === 'grupo') renderGroup();
+  toast('Encontro encerrado');
+}
+function meetSync(r) {
+  if (r.deleted) { if (meet && meet.id === r.id) { meet = null; store.set('cwb.meet', null); renderMeet(); if (cardCtx && cardCtx.meet) hideCard(); } return r.id.indexOf('meet-') === 0; }
+  if (!r.data || r.data.type !== 'meet') return false;
+  if (!meet || meet.id !== r.id ? (r.data.at || 0) >= ((meet && meet.at) || 0) : (meet.updated || 0) <= r.updated) {
+    var isNew = !meet || meet.id !== r.id;
+    meet = r.data; meet.updated = r.updated; meet.shared = true; store.set('cwb.meet', meet); renderMeet();
+    if (isNew) { meetEta = {}; meetArr = {}; if (me && dist(me, meet.c) < 60) meetArr[myId() || 'eu'] = 1; if (meet.author !== myId() && lastSync) toast((memberName(meet.author) || 'Alguém') + ' marcou um encontro: ' + meet.title); }
+  }
+  return true;
+}
+function renderMeet() {
+  if (!map || !map.getSource('meet')) return;
+  map.getSource('meet').setData({ type: 'FeatureCollection', features: meet ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: meet.c } }] : [] });
+}
+function meetPeople() {
+  var out = [];
+  if (me) out.push({ id: myId() || 'eu', name: 'Você', c: me, color: '#e8458f' });
+  if (inGroup()) G.group.members.forEach(function (m) { if (m.id !== myId() && m.loc && Date.now() - m.loc.ts < 30 * 60000) out.push({ id: m.id, name: m.name, c: [m.loc.lon, m.loc.lat], color: m.color }); });
+  return out;
+}
+function meetTick(force) {
+  if (!meet || meetBusy) return;
+  var ppl = meetPeople(), todo = ppl.filter(function (p) {
+    var e = meetEta[p.id];
+    if (dist(p.c, meet.c) < 60) { if (!meetArr[p.id]) { meetArr[p.id] = 1; if (p.name !== 'Você') toast(p.name + ' chegou ao ponto de encontro'); else banner('Você chegou', meet.title, 'Ponto de encontro'); } return false; }
+    return force || !e || Date.now() - e.t > 90000 || dist(e.from, p.c) > 80;
+  });
+  if (!todo.length) { if (cardCtx && cardCtx.meet) showMeet(true); return; }
+  meetBusy = true;
+  todo.reduce(function (pr, p) {
+    return pr.then(function () {
+      return fetch('https://router.project-osrm.org/route/v1/driving/' + p.c[0] + ',' + p.c[1] + ';' + meet.c[0] + ',' + meet.c[1] + '?overview=false')
+        .then(function (r) { return r.json(); }).then(function (j) { var rt = j.routes && j.routes[0]; if (rt) meetEta[p.id] = { d: rt.distance, s: rt.duration, t: Date.now(), from: p.c.slice() }; }).catch(function () {});
+    });
+  }, Promise.resolve()).then(function () { meetBusy = false; if (cardCtx && cardCtx.meet) showMeet(true); if (panelOpen() && ptab === 'grupo') renderGroup(); });
+}
+function meetRows() {
+  return meetPeople().map(function (p) {
+    if (dist(p.c, meet.c) < 60) return [p.name, 'Chegou', 'okc'];
+    var e = meetEta[p.id];
+    return [p.name, e ? fmtDist(e.d) + ' · ' + fmtTime(e.s) : fmtDist(dist(p.c, meet.c)) + ' em linha reta'];
+  });
+}
+function showMeet(refresh) {
+  if (!meet) return;
+  if (refresh && !(cardCtx && cardCtx.meet && openSheet === 'card')) return;
+  var who = meet.author === myId() ? 'Você' : (memberName(meet.author) || 'Alguém do grupo');
+  var rows = meetRows(); if (!rows.length) rows = [['Grupo', 'Aguardando a localização das pessoas']];
+  showCard({ meet: true, sel: { c: meet.c, pin: true }, icon: 'ic|ffffff|e8458f|flag|0', title: meet.title, sub: 'Ponto de encontro · marcado por ' + who, color: '#e8458f', avBg: '#ffffff',
+    rows: rows.concat([['Marcado', ago(meet.at)]]),
+    actions: [{ label: 'Iniciar trajeto', primary: true, fn: function () { routeTo(meet.c, meet.title); } }, { label: 'Encerrar encontro', danger: true, fn: endMeet }] });
+  if (!refresh) meetTick();
+}
+function meetBlock() {
+  var b = $('grpbody'); if (!b) return;
+  var d = document.createElement('div'); d.className = 'meetb';
+  if (meet) {
+    d.innerHTML = '<h3 class="h">Ponto de encontro</h3><button class="prow" id="gmeet"><img src="' + iconURL('ic|ffffff|e8458f|flag|0') + '" alt=""><span class="pt">' + esc(meet.title) + '<small>' +
+      esc(meetRows().map(function (r) { return r[0] + ': ' + r[1]; }).join(' · ') || 'Aguardando localização') + '</small></span>' + CHEV + '</button>' +
+      '<button class="btn" id="gmeetend" style="width:100%">Encerrar encontro</button>';
+  } else {
+    d.innerHTML = '<h3 class="h">Ponto de encontro</h3><p class="info">Marque um lugar para se encontrar. Cada pessoa do grupo vê o tempo que falta para todos chegarem. Para escolher um lugar no mapa, toque nele e use "Marcar encontro aqui".</p>' +
+      '<button class="btn p" id="gmeetme" style="width:100%">Marcar na minha localização</button>';
+  }
+  b.insertBefore(d, b.firstChild.nextSibling);
+  var x = $('gmeet'); if (x) x.onclick = function () { if (window.innerWidth < 760) closePanel(); map.flyTo({ center: meet.c, zoom: Math.max(map.getZoom(), 15) }); showMeet(); };
+  x = $('gmeetend'); if (x) x.onclick = endMeet;
+  x = $('gmeetme'); if (x) x.onclick = function () { if (!me) { toast('Ative a localização e tente de novo'); startLocate(false); return; } if (window.innerWidth < 760) closePanel(); setMeet(me, 'Onde estou agora'); };
+}
+
 /* ---------- eventos ---------- */
 var lpT = null, lpStart = null, longPressed = false;
 function bindMap() {
@@ -1256,6 +1659,8 @@ function bindMap() {
     $('res').style.display = 'none';
     var p = e.point, box = [[p.x - 10, p.y - 18], [p.x + 10, p.y + 4]];
     var t = map.queryRenderedFeatures(box, { layers: ['tasks'] })[0]; if (t) return showTask(t.properties.id);
+    if (map.queryRenderedFeatures(box, { layers: ['meet'] })[0]) return showMeet();
+    var fv = map.queryRenderedFeatures(box, { layers: ['favs'] })[0]; if (fv) return showFav(fv.properties.k);
     var l = map.queryRenderedFeatures(box, { layers: ['tour'] })[0]; if (l) return showTour(l.properties.i);
     var pk = map.queryRenderedFeatures(box, { layers: ['parks'] })[0]; if (pk) return showPark(pk.properties.i);
     var poi = map.queryRenderedFeatures([[p.x - 8, p.y - 14], [p.x + 8, p.y + 4]], { layers: map.getLayer('opoi') ? ['poi', 'opoi'] : ['poi'] })[0]; if (poi) return poi.layer.id === 'opoi' ? showOvPoi(poi) : showPoi(poi);
@@ -1305,6 +1710,7 @@ function bindUI() {
   $('q').addEventListener('keydown', searchKeys);
   $('q').addEventListener('focus', function () { if (this.value.trim().length >= 2) suggestLocal(this.value); });
   $('quick').addEventListener('click', function (e) {
+    var fb = e.target.closest('[data-fav]'); if (fb) { var fv = findFav(fb.dataset.fav); if (fv) { follow = false; $('loc').classList.remove('on'); map.flyTo({ center: fv.c, zoom: Math.max(map.getZoom(), 16) }); showFav(fv.k); } return; }
     var b = e.target.closest('[data-id]'); if (!b) return; var t = findTask(b.dataset.id); if (!t) return;
     follow = false; $('loc').classList.remove('on'); map.flyTo({ center: t.c, zoom: Math.max(map.getZoom(), 16) }); showTask(t.id);
   });
@@ -1395,9 +1801,10 @@ var RAIL = {
   locais: '<circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="m15 15 5.5 5.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
   zonas: '<path d="M12 2.5 22 20.5H2z" fill="currentColor"/><path d="M12 9v5.5M12 16.8v.4" stroke="#1d2232" stroke-width="2.4" stroke-linecap="round"/>',
   grupo: '<circle cx="8" cy="8" r="3.3" fill="currentColor"/><circle cx="16.5" cy="9" r="2.8" fill="currentColor"/><path d="M2 19.5c0-3.6 2.7-6 6-6s6 2.4 6 6zM13.5 19.5c.3-2.3-.6-4.2-1.8-5.3 4.2-1.2 8.3.9 8.3 5.3z" fill="currentColor"/>',
+  progresso: '<path d="M7 3h10v2h3.5v2.5c0 2.6-2 4.6-4.4 4.9-.8 1.6-2.2 2.7-3.9 3V18h3.3v2.5H8.5V18h3.3v-2.6c-1.7-.3-3.1-1.4-3.9-3C5.5 12.1 3.5 10.1 3.5 7.5V5H7z" fill="currentColor"/>',
   legenda: '<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 10.5v6.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="7.3" r="1.5" fill="currentColor"/>'
 };
-var TABS = [['rota', 'Rota'], ['missoes', 'Missões'], ['locais', 'Exploração'], ['zonas', 'Perigo'], ['grupo', 'Grupo'], ['legenda', 'Legenda']];
+var TABS = [['rota', 'Rota'], ['missoes', 'Missões'], ['locais', 'Exploração'], ['progresso', 'Progresso'], ['zonas', 'Perigo'], ['grupo', 'Grupo'], ['legenda', 'Legenda']];
 var ptab = store.get('cwb.ptab', 'missoes'), routeFrom = null, routeTo2 = null;
 function panelOpen() { var p = $('panel'); return !!(p && p.classList.contains('open')); }
 function openPanel(tab) {
@@ -1455,15 +1862,19 @@ function renderPanel() {
       }).join('');
     }
   } else if (ptab === 'locais') {
-    [['Compras', ['mall', 'cloth', 'shop', 'market', 'pet']], ['Comida e bebida', ['food', 'burger', 'cafe', 'bar']], ['Saúde', ['pharmacy', 'hospital']], ['Serviços', ['bank', 'fuel', 'parking']], ['Transporte', ['bus']], ['Lazer', ['fun', 'gym', 'hotel']]].forEach(function (g) {
+    if (favs.length) h += '<div class="psec">Meus favoritos</div>' + favs.map(function (f) { return prow({ t: f.n, s: (CAT_NAME[f.cat] || 'Local') + (me ? ' · ' + fmtDist(dist(me, f.c)) : ''), icon: '<img src="' + iconURL(favIcon(f.icon)) + '" alt="">', data: 'data-fav="' + esc(f.k) + '"', right: CHEV }); }).join('');
+    [['Compras', ['mall', 'cloth', 'shop', 'market', 'pet']], ['Comida e bebida', ['food', 'pizza', 'burger', 'cafe', 'bakery', 'icecream', 'bar']], ['Saúde', ['pharmacy', 'hospital']],
+     ['Serviços', ['bank', 'atm', 'post', 'lottery', 'hair']], ['Carro', ['fuel', 'ev', 'carrepair', 'carwash', 'parking']], ['Transporte', ['bus']], ['Lazer', ['fun', 'gym', 'hotel']], ['Comunidade e segurança', ['school', 'worship', 'police']]].forEach(function (g) {
       h += '<div class="psec">' + g[0] + '</div>' + g[1].map(function (k) {
         var f = FILTERS.filter(function (x) { return x.k === k; })[0], on = catsOn.indexOf(k) > -1;
         return prow({ t: f.n, s: on ? 'Visível no mapa' : 'Oculto', cls: on ? 'chk' : 'chk off', icon: '<img src="' + iconURL(f.i) + '" alt="">', data: 'data-cat="' + k + '"', right: CHK });
       }).join('');
     });
-    h += '<div class="psec">Pontos turísticos</div>' + LANDMARKS.map(function (l, i) {
-      return prow({ t: l.n, s: me ? fmtDist(dist(me, l.c)) : '', icon: '<img src="' + iconURL('ic|' + TOUR + '|' + l.g + '|0') + '" alt="">', data: 'data-tour="' + i + '"', right: CHEV });
+    h += '<div class="psec">Pontos turísticos · ' + colCount() + ' de ' + LANDMARKS.length + ' descobertos</div>' + LANDMARKS.map(function (l, i) {
+      return prow({ t: l.n, s: (isCol(l) ? 'Descoberto' : 'Não descoberto') + (me ? ' · ' + fmtDist(dist(me, l.c)) : ''), cls: isCol(l) ? '' : 'dim', icon: '<img src="' + iconURL(tourIcon(l)) + '" alt="">', data: 'data-tour="' + i + '"', right: CHEV });
     }).join('');
+  } else if (ptab === 'progresso') {
+    h += progressHTML();
   } else if (ptab === 'zonas') {
     h += prow({ t: 'Mostrar áreas de perigo', cls: zonesOn ? 'chk' : 'chk off', icon: '<img src="' + iconURL('ic|e0313b|ffffff|alert|0') + '" alt="">', data: 'data-act="zones"', right: CHK });
     var nz = newsZones.slice().sort(function (a, c) { return c.ts - a.ts; });
@@ -1506,6 +1917,11 @@ function panelClick(e) {
   else if (d.task) { var t = findTask(d.task); if (t) { fly(t.c); showTask(t.id); } }
   else if (d.cat) { var i = catsOn.indexOf(d.cat); if (i > -1) catsOn.splice(i, 1); else catsOn.push(d.cat); store.set('cwb.cats2', catsOn); applyCats(); renderPanel(); }
   else if (d.tour) { fly(LANDMARKS[+d.tour].c, 15); showTour(+d.tour); }
+  else if (d.t2) openPanel(d.t2);
+  else if (d.fav) { var fv = findFav(d.fav); if (fv) { fly(fv.c, 16); showFav(fv.k); } }
+  else if (d.city) { expCity = expCity === d.city ? null : d.city; renderPanel(); }
+  else if (d.bairro != null && EXP) { var bb = EXP.b[+d.bairro]; fly(bb.mid, 14.5); }
+  else if (d.act === 'meet') { if (meet) { fly(meet.c, 15); showMeet(); } }
   else if (d.act === 'zones') { zonesOn = !zonesOn; store.set('cwb.zonesOn', zonesOn); ['danger', 'danger-line'].forEach(function (l) { map.setLayoutProperty(l, 'visibility', zonesOn ? 'visible' : 'none'); }); renderPanel(); }
   else if (d.zn) { var z = null; newsZones.forEach(function (x) { if (x.id === d.zn) z = x; }); if (z) { fly([z.lon, z.lat], 15); showZone({ zn: z.id }); } }
   else if (d.zs != null) { var r = RISK[+d.zs]; fly(r.c, 15); showZone({ zs: +d.zs }); }
@@ -1548,12 +1964,13 @@ function sync() {
     j.tasks.forEach(function (r) {
       var i = -1; tasks.forEach(function (t, k) { if (t.id === r.id) i = k; });
       if (pending[r.id]) return;
+      if (meetSync(r)) return;
       if (r.deleted) { if (i > -1) tasks.splice(i, 1); return; }
       var t = r.data; t.shared = true; t.updated = r.updated; t.author = t.author || r.author;
       if (i > -1) { if ((tasks[i].updated || 0) <= r.updated) tasks[i] = t; }
       else { tasks.push(t); if (lastSync && t.author !== myId() && isMine(t) && !t.done) notify.push(t); }
     });
-    lastSync = j.now; store.set('cwb.lastSync', lastSync); saveTasks(); renderTasks(); renderMembers();
+    lastSync = j.now; store.set('cwb.lastSync', lastSync); saveTasks(); renderTasks(); renderMembers(); meetTick();
     if (panelOpen() && ptab === 'grupo' && inGroup()) renderGroup(); if (panelOpen() && ptab === 'missoes') renderPanel();
     if (notify.length) toast('Nova tarefa de ' + (memberName(notify[0].author) || 'alguém') + ': ' + notify[0].title);
   }).catch(function (e) { if (e.status === 401) leaveLocal('Você não faz mais parte do grupo.'); }).then(function () { syncing = false; });
@@ -1621,7 +2038,8 @@ function joined(j, shareOld) {
   if (myPhoto) apiCall('/photo', { photo: myPhoto }).catch(function () {});
 }
 var leaveArmed = false;
-function renderGroup() {
+function renderGroup() { renderGroup0(); if (inGroup()) meetBlock(); }
+function renderGroup0() {
   var b = $('grpbody');
   if (!API) { b.innerHTML = '<p class="info">O grupo funciona quando o app está publicado junto com o servidor. Veja o LEIA-ME.</p>'; return; }
   if (!inGroup()) {

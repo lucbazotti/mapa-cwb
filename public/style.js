@@ -45,11 +45,14 @@ var L_MARKET = ['supermarket', 'convenience', 'greengrocer', 'grocery', 'butcher
 var L_SHOP = ['shop', 'jewelry', 'gift', 'books', 'furniture', 'toys', 'mobile_phone', 'electronics', 'hardware', 'sports', 'department_store', 'cosmetics', 'optician', 'florist', 'music', 'art_supply', 'stationery'];
 /* Novas categorias (OpenStreetMap) */
 var L_NEW = {
+  ev: ['charging_station'], atm: ['atm'], bakery: ['bakery'], icecream: ['ice_cream'], hair: ['hairdresser', 'beauty', 'barber'],
+  carrepair: ['car_repair', 'tyres', 'car_parts'], carwash: ['car_wash'], post: ['post', 'post_office'], lottery: ['lottery'],
+  school: ['school', 'college', 'university', 'kindergarten'], worship: ['place_of_worship'], police: ['police'],
   mall: ['mall'], pet: ['pet', 'veterinary'], bus: ['bus', 'bus_stop', 'bus_station'], pharmacy: ['pharmacy', 'chemist'],
   fuel: ['fuel'], hospital: ['hospital', 'clinic'], gym: ['fitness_centre', 'fitness'], bar: ['bar', 'pub', 'beer', 'biergarten', 'nightclub'],
   hotel: ['lodging', 'hotel', 'motel', 'hostel', 'guest_house'], parking: ['parking']
 };
-var NEW_GLYPH = { mall: 'mall', pet: 'paw', bus: 'bus', pharmacy: 'pharmacy', fuel: 'fuel', hospital: 'hospital', gym: 'gym', bar: 'bar', hotel: 'hotel', parking: 'parking' };
+var NEW_GLYPH = { ev: 'bolt', atm: 'atm', bakery: 'bread', icecream: 'icecream', pizza: 'pizza', hair: 'scissors', carrepair: 'wrench', carwash: 'carwash', post: 'mail', lottery: 'clover', school: 'school', worship: 'worship', police: 'police', mall: 'mall', pet: 'paw', bus: 'bus', pharmacy: 'pharmacy', fuel: 'fuel', hospital: 'hospital', gym: 'gym', bar: 'bar', hotel: 'hotel', parking: 'parking' };
 var L_FUN = {
   tree: ['park', 'garden', 'nature_reserve'],
   paw: ['zoo', 'aquarium'],
@@ -58,20 +61,22 @@ var L_FUN = {
   fish: ['fishing'],
   ball: ['stadium', 'golf', 'miniature_golf', 'billiards', 'amusement_arcade', 'water_park', 'theme_park', 'escape_game', 'ice_rink', 'climbing', 'trampoline_park', 'karting']
 };
-var COR = { neutro: 'f4f6f9|1c2433', roupa: 'ee4f9b|ffffff', lazer: '8a4fd8|ffffff' };
+var COR = { neutro: 'f4f6f9|1c2433', roupa: 'ee4f9b|ffffff', lazer: '8a4fd8|ffffff', policia: '2f6fd6|ffffff', eletrico: '1f9d6b|ffffff' };
+var NEW_COR = { hair: COR.roupa, police: COR.policia, ev: COR.eletrico };
 var POI_ICONS = {
   cloth: 'ic|' + COR.roupa + '|shirt|0', market: 'ic|' + COR.neutro + '|cart|0', cafe: 'ic|' + COR.neutro + '|cup|0',
   bank: 'ic|' + COR.neutro + '|bank|0', food: 'ic|' + COR.neutro + '|food|0', burger: 'ic|' + COR.neutro + '|burger|0',
   shop: 'ic|' + COR.neutro + '|bag|0'
 };
-Object.keys(NEW_GLYPH).forEach(function (k) { POI_ICONS[k] = 'ic|' + COR.neutro + '|' + NEW_GLYPH[k] + '|0'; });
+Object.keys(NEW_GLYPH).forEach(function (k) { POI_ICONS[k] = 'ic|' + (NEW_COR[k] || COR.neutro) + '|' + NEW_GLYPH[k] + '|0'; });
 Object.keys(L_FUN).forEach(function (g) { POI_ICONS['fun-' + g] = 'ic|' + COR.lazer + '|' + g + '|0'; });
 
 var _has = function (L) { return ['any', ['in', ['get', 'class'], ['literal', L]], ['in', ['get', 'subclass'], ['literal', L]]]; };
-var POI_CAT = ['case'].concat([].concat.apply([], Object.keys(L_NEW).map(function (k) { return [_has(L_NEW[k]), k]; }))).concat([
+var _pizza = ['all', _has(['restaurant', 'fast_food']), ['in', 'pizz', ['downcase', ['coalesce', ['get', 'name'], '']]]];
+var POI_CAT = ['case', _pizza, 'pizza'].concat([].concat.apply([], Object.keys(L_NEW).map(function (k) { return [_has(L_NEW[k]), k]; }))).concat([
   _has(L_CLOTH), 'cloth',
   ['any', _has(L_MARKET), ['==', ['get', 'class'], 'grocery']], 'market',
-  _has(['cafe', 'bakery']), 'cafe',
+  _has(['cafe']), 'cafe',
   _has(['bank']), 'bank',
   _has(['restaurant']), 'food',
   _has(['fast_food']), 'burger'
@@ -82,15 +87,21 @@ var POI_ICON = ['match', POI_CAT].concat([].concat.apply([], Object.keys(POI_ICO
 
 /* Categorias dos estabelecimentos da Overture Maps (texto da categoria principal) */
 var OVW_NEW = {
+  ev: ['ev_charging', 'charging_station'], atm: ['"atm"', '"atms"'], bakery: ['bakery', 'bakeries'], icecream: ['ice_cream', 'frozen_yogurt', 'gelato', 'acai'],
+  pizza: ['pizza'], hair: ['hair_salon', 'hairdresser', 'hair_stylist', 'barber', 'beauty_salon', 'nail_salon'],
+  carrepair: ['auto_repair', 'automotive_repair', 'car_repair', 'tire_', 'auto_body', 'body_shop', 'oil_change', 'auto_parts'], carwash: ['car_wash', 'auto_detailing'],
+  post: ['post_office', 'postal_service', 'shipping_center'], lottery: ['lottery', 'lotteries'],
+  police: ['police'], worship: ['church', 'place_of_worship', 'religious_organization', 'mosque', 'synagogue', 'temple', 'cathedral', 'spiritis'],
   mall: ['shopping_center', 'shopping_mall', 'outlet_mall'], pet: ['pet_store', 'pet_shop', 'pet_groom', 'veterinar', 'pet_service', 'pet_sitting', 'animal_hospital'],
   bus: ['bus_station', 'bus_stop', 'bus_terminal', 'transit_station'], pharmacy: ['pharmacy', 'drugstore', 'compounding'],
   fuel: ['gas_station', 'fuel_station', 'petrol'], hospital: ['hospital', 'emergency_room', 'urgent_care', 'medical_center'],
-  gym: ['gym', 'fitness', 'crossfit', 'martial_arts', 'yoga_studio', 'pilates'], bar: ['"bar"', 'cocktail_bar', 'beer_bar', 'wine_bar', 'sports_bar', 'pub', 'night_club', 'nightclub', 'brewery', 'beer_garden', 'karaoke'],
-  hotel: ['hotel', 'motel', 'hostel', '"inn"', 'bed_and_breakfast', 'resort', 'pousada', 'guest_house'], parking: ['parking']
+  gym: ['gym', 'fitness', 'crossfit', 'martial_arts', 'yoga_studio', 'pilates'], bar: ['"bar"', 'cocktail_bar', 'beer_bar', 'wine_bar', 'sports_bar', '"pub"', 'gastropub', 'night_club', 'nightclub', 'brewery', 'beer_garden', 'karaoke'],
+  hotel: ['hotel', 'motel', 'hostel', '"inn"', 'bed_and_breakfast', 'resort', 'pousada', 'guest_house'], parking: ['parking'],
+  school: ['school', 'college', 'university', 'kindergarten', 'educational_institution']
 };
 var OVW = {
   burger: ['fast_food', 'burger', 'hot_dog', 'fried_chicken'],
-  cafe: ['cafe', 'coffee', 'bakery', 'tea_room', 'patisserie', 'donut', 'juice_bar'],
+  cafe: ['cafe', 'coffee', 'tea_room', 'patisserie', 'donut', 'juice_bar'],
   food: ['restaurant', 'steakhouse', 'bistro', 'diner', 'eatery', 'food_court', 'pizzeria', 'churrascaria'],
   bank: ['"bank', '_bank"', 'banks', 'credit_union'],
   market: ['supermarket', 'grocery', 'convenience_store', 'butcher', 'greengrocer', 'fruits_and_vegetables', 'hypermarket', 'wholesale_store', 'farmers_market'],
@@ -110,10 +121,11 @@ var OV_ICON = ['match', OV_CAT].concat([].concat.apply([], Object.keys(POI_ICONS
 
 function poiCat(p) {
   var c = p['class'], s = p.subclass, h = function (L) { return L.indexOf(c) > -1 || L.indexOf(s) > -1; };
+  if (h(['restaurant', 'fast_food']) && /pizz/i.test(p.name || '')) return 'pizza';
   for (var nk in L_NEW) if (h(L_NEW[nk])) return nk;
   if (h(L_CLOTH)) return 'cloth';
   if (h(L_MARKET) || c === 'grocery') return 'market';
-  if (h(['cafe', 'bakery'])) return 'cafe';
+  if (h(['cafe'])) return 'cafe';
   if (h(['bank'])) return 'bank';
   if (h(['restaurant'])) return 'food';
   if (h(['fast_food'])) return 'burger';
@@ -162,7 +174,7 @@ function buildStyle(C) {
       danger: { type: 'geojson', data: EMPTY },
       tour: { type: 'geojson', data: EMPTY },
       parks: { type: 'geojson', data: EMPTY },
-      tasks: { type: 'geojson', data: EMPTY },
+      tasks: { type: 'geojson', data: EMPTY }, favs: { type: 'geojson', data: EMPTY }, meet: { type: 'geojson', data: EMPTY },
       acc: { type: 'geojson', data: EMPTY }
     },
     layers: [
@@ -210,7 +222,7 @@ function buildStyle(C) {
         paint: { 'text-color': C.waterText || '#eaf6fb', 'text-halo-color': C.waterHalo || '#1f6f8e', 'text-halo-width': 1 } },
       { id: 'poi', type: 'symbol', source: 'om', 'source-layer': 'poi', minzoom: 14, filter: ['!=', POI_ICON, ''],
         layout: {
-          'icon-image': ['step', ['zoom'], ['match', POI_CAT, ['shop', 'bus', 'parking'], '', POI_ICON], 16, POI_ICON], 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.72, 17, 1],
+          'icon-image': ['step', ['zoom'], ['match', POI_CAT, ['shop', 'bus', 'parking', 'atm'], '', POI_ICON], 16, POI_ICON], 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.72, 17, 1],
           'icon-padding': 7, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99],
           'text-field': ['step', ['zoom'], '', 17, nm], 'text-font': ['Noto Sans Bold'], 'text-size': 11,
           'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9
@@ -231,6 +243,14 @@ function buildStyle(C) {
       { id: 'city', type: 'symbol', source: 'om', 'source-layer': 'place', maxzoom: 12.5, filter: cls(['city', 'town']),
         layout: { 'text-field': ['upcase', nm], 'text-font': ['Noto Sans Regular'], 'text-size': z(9, 16, 12, 30), 'text-letter-spacing': 0.35 },
         paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(26,34,50,0.45)', 'text-halo-width': 1.2, 'text-halo-blur': 1.2 } },
+      { id: 'favs', type: 'symbol', source: 'favs', minzoom: 11,
+        layout: { 'icon-image': ['get', 'icon'], 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.75, 15, 1.05],
+          'text-field': ['step', ['zoom'], '', 15, ['get', 'n']], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9 },
+        paint: { 'text-color': '#ffffff', 'text-halo-color': '#178f82', 'text-halo-width': 1.6 } },
+      { id: 'meet', type: 'symbol', source: 'meet',
+        layout: { 'icon-image': 'ic|ffffff|e8458f|flag|0', 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0.9, 15, 1.15],
+          'text-field': ['step', ['zoom'], '', 13, 'Encontro'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true },
+        paint: { 'text-color': '#ffffff', 'text-halo-color': '#e8458f', 'text-halo-width': 1.6 } },
       { id: 'tasks', type: 'symbol', source: 'tasks',
         layout: { 'icon-image': ['get', 'icon'], 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': false, 'symbol-z-order': 'source', 'symbol-sort-key': ['get', 'sort'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0.85, 10, 0.92, 15, 1.12],
           'text-field': ['step', ['zoom'], '', 15.5, ['get', 'title']], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9, 'text-allow-overlap': false },
