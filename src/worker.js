@@ -194,15 +194,15 @@ async function geocode(env, q, city, uf, budget) {
 const Q = '(assalto OR roubo OR furto OR tiroteio OR baleado OR homicídio OR "perseguição policial" OR tráfico OR suspeito OR esfaqueado OR arrastão)';
 const FEEDS = ['https://www.bandab.com.br/feed/', 'https://www.tribunapr.com.br/feed/', 'https://www.bemparana.com.br/feed/', 'https://g1.globo.com/rss/g1/pr/parana/', 'https://g1.globo.com/rss/g1/sc/santa-catarina/', 'https://ndmais.com.br/feed/'];
 const UA = { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', 'accept': 'application/rss+xml, application/xml, text/xml, */*', 'accept-language': 'pt-BR,pt;q=0.9' };
-async function getXml(url) {
-  const r = await fetch(url, { headers: UA, redirect: 'follow' });
+async function getXml(url, simple) {
+  const r = await fetch(url, { headers: simple ? { 'user-agent': 'Mozilla/5.0 MapaCWB' } : UA, redirect: 'follow' });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const t = await r.text();
   if (t.indexOf('<item') < 0) throw new Error('sem itens (' + t.length + ' bytes)');
   return t.length > 400000 ? t.slice(0, 400000) : t;
 }
 async function feed(kind, city, uf) {
-  if (kind === 'gnews') return parseRss(await getXml('https://news.google.com/rss/search?hl=pt-BR&gl=BR&ceid=BR:pt-419&q=' + encodeURIComponent(`${Q} "${city}" ${uf === 'SC' ? 'SC' : ''} when:2d`)));
+  if (kind === 'gnews') return parseRss(await getXml('https://news.google.com/rss/search?hl=pt-BR&gl=BR&ceid=BR:pt-419&q=' + encodeURIComponent(`${Q} "${city}" ${uf === 'SC' ? 'SC' : ''} when:2d`), true));
   if (kind === 'bing') return parseRss(await getXml('https://www.bing.com/news/search?format=rss&setlang=pt-br&cc=BR&q=' + encodeURIComponent(`"${city}" ${Q}`)));
   return parseRss(await getXml(city));
 }
@@ -217,7 +217,7 @@ export async function scanNews(env, opts = {}) {
   const rr = +((await env.DB.prepare("SELECT v FROM meta WHERE k = 'rr'").first()) || { v: 0 }).v || 0;
   await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('rr', ?)").bind(String(rr + 1)).run();
   const others = CITIES.slice(1), oc = others[rr % others.length];
-  const jobs = opts.jobs || [['gnews', 'Curitiba', 'PR'], ['bing', 'Curitiba', 'PR'], ['feed', FEEDS[rr % FEEDS.length], null], [rr % 2 ? 'bing' : 'gnews', oc[0], oc[1]]];
+  const jobs = opts.jobs || [['gnews', 'Curitiba', 'PR'], ['feed', FEEDS[(2 * rr) % FEEDS.length], null], ['feed', FEEDS[(2 * rr + 1) % FEEDS.length], null], ['gnews', oc[0], oc[1]]];
   const budget = { n: 6, wait: false };
   for (const [kind, target, uf0] of jobs) {
     let items = [], made = 0, fresh = 0;
