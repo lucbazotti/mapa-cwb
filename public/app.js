@@ -51,6 +51,7 @@ var LANDMARKS = [
   { n: 'Bosque Alemão', c: [-49.28653, -25.40563], g: 'house', d: 'Bosque com a Casa da Bruxa, trilha e mirante.' },
   { n: 'Memorial Ucraniano', c: [-49.30478, -25.40236], g: 'onion', d: 'Réplica de igreja ucraniana em madeira, no Parque Tingui.' },
   { n: 'Passeio Público', c: [-49.26733, -25.42533], g: 'gate', d: 'Primeiro parque público da cidade, com portão histórico e lagos.' },
+  { n: 'Parque Barigui', c: [-49.30584, -25.41742], g: 'capy', d: 'Um dos parques mais visitados da cidade, com lago, ciclovia, trilhas e as famosas capivaras.' },
   { n: 'Aeroporto Afonso Pena', c: [-49.16736, -25.53281], g: 'plane', d: 'Principal aeroporto da região, em São José dos Pinhais.' },
   { n: 'Catedral de São José dos Pinhais', c: [-49.20458, -25.53629], g: 'cathedral', d: 'Catedral no centro de São José dos Pinhais.' },
   { n: 'Matriz de Campo Largo', c: [-49.52674, -25.45992], g: 'church', d: 'Igreja Matriz Nossa Senhora da Piedade, no centro de Campo Largo.' }
@@ -60,6 +61,7 @@ var LANDMARKS = [
 var RISK = [];                                                       // áreas pesquisadas, com contorno pelas ruas (zones.json)
 var zonePoly = store.get('cwb.zpoly', {});                            // contornos calculados para ocorrências recentes
 var newsZones = store.get('cwb.zones', []);
+var PARKS = [];
 
 /* ---------- desenhos dos ícones (24x24, uma cor) ---------- */
 var GL = {
@@ -95,6 +97,7 @@ var GL = {
   house: '<path d="M12 2 4 13h2.5v8h11v-8H20z"/>',
   onion: '<path d="M12 2c.6 1.6 3.5 3 3.5 6 0 1.4-.7 2.3-1.5 3H16v10H8V11h2c-.8-.7-1.5-1.6-1.5-3 0-3 2.9-4.4 3.5-6z"/>',
   gate: '<path d="M3 21V6h3v15zM18 21V6h3v15zM6 8c2-2 10-2 12 0v2c-2-1.5-10-1.5-12 0z"/><path d="M8.5 11v10M12 10.5V21M15.5 11v10" stroke="#000" stroke-width="1.6" fill="none"/>',
+  capy: '<path d="M2.5 15.2c0-4.1 3.9-6.9 9.2-6.9 2.3 0 4.1.4 5.5 1.1l1-1.3c.4-.5 1.1-.6 1.6-.1l.5.5c.3.3.3.8 0 1.1l-.6.8c1.2.8 1.9 2 1.9 3.3 0 1.2-1 2.1-2.2 2.1h-.6l.5 2.6h-2.1l-.7-2.4H9.1l-.7 2.4H6.3l.4-2.6c-2.6-.5-4.2-1.4-4.2-2.6z"/><circle cx="18.6" cy="11.6" r=".8" fill="#fff"/>',
   plane: '<path d="M21 15.5v-2L13.5 9V4a1.5 1.5 0 0 0-3 0v5L3 13.5v2l7.5-2.3V18l-2 1.5V21l3.5-1 3.5 1v-1.5l-2-1.5v-4.8z"/>'
 };
 var GIMG = {};
@@ -189,6 +192,7 @@ var quietStart = false, map, me = null, meMarker = null, watchId = null, follow 
 Promise.all(Object.keys(GL).map(function (n) { return loadImg(glyphSrc(GL[n])).then(function (i) { GIMG[n] = i; }); }))
   .catch(function () {}).then(function () { return document.fonts && document.fonts.load ? document.fonts.load('700 18px Oswald').catch(function () {}) : 0; })
   .then(function () { return fetch('region.json').then(function (r) { return r.json(); }).then(function (g) { REGION = g; }).catch(function () {}); })
+  .then(function () { return fetch('parks.json').then(function (r) { return r.json(); }).then(function (z) { PARKS = z; }).catch(function () {}); })
   .then(function () { return fetch('zones.json').then(function (r) { return r.json(); }).then(function (z) { RISK = z; }).catch(function () {}); })
   .then(start);
 
@@ -206,7 +210,7 @@ function start() {
   });
   map.on('load', function () {
     $('boot').style.opacity = 0; setTimeout(function () { $('boot').style.display = 'none'; }, 450);
-    renderVisited(); applyCats(); renderTour(); renderTasks(); drawMask(); autoLocate(); renderZones(); loadZones(); groupBoot();
+    renderVisited(); applyCats(); renderTour(); renderParks(); renderTasks(); setupOverture(); drawMask(); autoLocate(); renderZones(); loadZones(); groupBoot();
     if (!zonesOn) ['danger', 'danger-line'].forEach(function (l) { map.setLayoutProperty(l, 'visibility', 'none'); });
   });
   map.on('idle', refineZones);
@@ -219,6 +223,62 @@ function start() {
 }
 var warned = false;
 function netWarn() { if (!warned) { warned = true; toast('Sem internet: parte do mapa pode não aparecer'); } }
+
+/* ---------- Overture Maps: construções e estabelecimentos extras ---------- */
+var OV_REL = '2026-11-18.0', ovOn = false, ovErr = '', diagSent = false;
+function BLD() { return map.getLayer('obld') ? ['bld', 'obld'] : ['bld']; }
+function setupOverture() {
+  if (!window.pmtiles || !maplibregl.addProtocol) return;
+  try { var proto = new pmtiles.Protocol(); maplibregl.addProtocol('pmtiles', proto.tile); } catch (e) { return; }
+  var getRel = API ? fetch(API + '/overture').then(function (r) { return r.json(); }).then(function (j) { return j.release || OV_REL; }).catch(function () { return OV_REL; }) : Promise.resolve(OV_REL);
+  getRel.then(function (rel) {
+    var base = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/' + rel + '/';
+    try {
+      map.addSource('ovb', { type: 'vector', url: 'pmtiles://' + base + 'buildings.pmtiles' });
+      map.addSource('ovp', { type: 'vector', url: 'pmtiles://' + base + 'places.pmtiles' });
+      map.addLayer({ id: 'obld-shade', type: 'fill', source: 'ovb', 'source-layer': 'building', minzoom: 14,
+        paint: { 'fill-color': C.bldShade, 'fill-translate': [1.2, 1.8], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 15, 1] } }, 'vis');
+      map.addLayer({ id: 'obld', type: 'fill', source: 'ovb', 'source-layer': 'building', minzoom: 13,
+        paint: { 'fill-color': C.bld, 'fill-outline-color': C.bldEdge, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.5, 1] } }, 'vis');
+      map.addLayer({ id: 'opoi', type: 'symbol', source: 'ovp', 'source-layer': 'place', minzoom: 15,
+        filter: ['!=', OV_CAT, ''],
+        layout: { 'icon-image': ['step', ['zoom'], ['match', OV_CAT, 'shop', '', OV_ICON], 16, OV_ICON], 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.8, 17, 1], 'icon-padding': 7,
+          'text-field': ['step', ['zoom'], '', 17, ['coalesce', ['get', '@name'], '']], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9 },
+        paint: { 'text-color': '#1c2433', 'text-halo-color': '#f4f6f9', 'text-halo-width': 1.5 } }, 'parks');
+      ovOn = true; applyCats();
+    } catch (e) { ovErr = String(e && e.message || e); }
+  });
+  map.on('error', function (e) { if (e && e.sourceId && String(e.sourceId).indexOf('ov') === 0) ovErr = String(e.error && e.error.message || e.error || 'erro'); });
+  map.on('idle', ovDiag);
+}
+function ovDiag() {
+  if (diagSent || !API || !ovOn || map.getZoom() < 15) return;
+  diagSent = true;
+  setTimeout(function () {
+    var b = [], p = [];
+    try { b = map.querySourceFeatures('ovb', { sourceLayer: 'building' }); p = map.querySourceFeatures('ovp', { sourceLayer: 'place' }); } catch (e) { ovErr = String(e.message || e); }
+    var sample = p.slice(0, 3).map(function (f) { var o = {}; Object.keys(f.properties).forEach(function (k) { o[k] = String(f.properties[k]).slice(0, 140); }); return o; });
+    var osmB = 0; try { osmB = map.querySourceFeatures('om', { sourceLayer: 'building' }).length; } catch (e) {}
+    fetch(API + '/diag', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ z: map.getZoom(), c: map.getCenter(), ovBuildings: b.length, osmBuildings: osmB, ovPlaces: p.length, shownPlaces: map.queryRenderedFeatures({ layers: ['opoi'] }).length, err: ovErr, sample: sample }) }).catch(function () {});
+  }, 2500);
+}
+function showOvPoi(f) {
+  var p = f.properties, ll = f.geometry.coordinates;
+  var raw = String(p.categories || p.taxonomy || p.basic_category || ''), m = /"primary"\s*:\s*"([^"]+)"/.exec(raw), prim = m ? m[1] : (p.basic_category || '');
+  var name = p['@name'] || 'Estabelecimento';
+  var key = ovKey(prim);
+  showCard({ icon: POI_ICONS[key] || POI_ICONS.shop, title: name, sub: prim ? prim.replace(/_/g, ' ') : 'Estabelecimento',
+    color: key === 'cloth' ? '#ee4f9b' : key.indexOf('fun') === 0 ? '#a98bf0' : '#cfd6e2', avBg: key === 'cloth' ? '#ee4f9b' : key.indexOf('fun') === 0 ? '#8a4fd8' : '#e9edf3',
+    rows: distRow(ll), actions: [{ label: 'Traçar rota', fn: function () { routeTo(ll, name); } }, createHere(ll, name)] });
+}
+function ovKey(prim) {
+  var t = String(prim || '');
+  var has = function (arr) { return arr.some(function (x) { return t.indexOf(x) > -1; }); };
+  if (has(OVW.burger)) return 'burger'; if (has(OVW.cafe)) return 'cafe'; if (has(OVW.food)) return 'food'; if (has(OVW.bank)) return 'bank';
+  if (has(OVW.market)) return 'market'; if (has(OVW.cloth)) return 'cloth';
+  for (var g in OVW.fun) if (has(OVW.fun[g])) return 'fun-' + g;
+  if (has(OVW.shop)) return 'shop'; return 'shop';
+}
 
 /* ---------- limites da região ---------- */
 function signedArea(r) { var a = 0; for (var i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]); return a; }
@@ -351,14 +411,24 @@ function addVisit(g) {
 function removeVisit(k) { visited = visited.filter(function (f) { return f.properties.k !== k; }); store.set('cwb.visited', visited); renderVisited(); }
 function bldAt(lngLat) {
   var p = map.project(lngLat);
-  return map.queryRenderedFeatures([[p.x - 3, p.y - 3], [p.x + 3, p.y + 3]], { layers: ['bld'] })[0];
+  return map.queryRenderedFeatures([[p.x - 3, p.y - 3], [p.x + 3, p.y + 3]], { layers: BLD() })[0];
 }
 
 /* ---------- camadas próprias ---------- */
 function applyCats() {
   var keys = [];
-  catsOn.forEach(function (k) { if (k === 'fun') Object.keys(L_FUN).forEach(function (g) { keys.push('fun-' + g); }); else keys.push(k); });
+  catsOn.forEach(function (k) { if (k === 'fun') Object.keys(L_FUN).forEach(function (g) { if (g !== 'tree') keys.push('fun-' + g); }); else keys.push(k); });
   if (map.getLayer('poi')) map.setFilter('poi', ['all', ['!=', POI_ICON, ''], ['in', POI_CAT, ['literal', keys]]]);
+  if (map.getLayer('opoi')) map.setFilter('opoi', ['all', ['!=', OV_CAT, ''], ['in', OV_CAT, ['literal', keys]], ['>=', ['to-number', ['coalesce', ['get', 'confidence'], 1], 1], 0.5]]);
+  if (map.getLayer('parks')) map.setLayoutProperty('parks', 'visibility', catsOn.indexOf('fun') > -1 ? 'visible' : 'none');
+}
+function renderParks() {
+  map.getSource('parks').setData({ type: 'FeatureCollection', features: PARKS.map(function (p, i) { return { type: 'Feature', properties: { i: i, n: p.n, a: p.a }, geometry: { type: 'Point', coordinates: p.c } }; }) });
+}
+function showPark(i) {
+  var p = PARKS[i];
+  showCard({ icon: 'ic|8a4fd8|ffffff|tree|0', title: p.n, sub: 'Parque' + (p.a >= 10000 ? ' · ' + (p.a / 10000).toFixed(p.a >= 100000 ? 0 : 1).replace('.', ',') + ' ha' : ''), color: '#a98bf0', avBg: '#8a4fd8',
+    rows: distRow(p.c), actions: [{ label: 'Traçar rota', fn: function () { routeTo(p.c, p.n); } }, createHere(p.c, p.n)] });
 }
 function renderTour() {
   map.getSource('tour').setData({ type: 'FeatureCollection', features: LANDMARKS.map(function (l, i) {
@@ -373,9 +443,19 @@ function renderTasks() {
       return { type: 'Feature', properties: { id: t.id, icon: taskIcon(t), title: t.title, exp: isExpired(t) ? 1 : 0, sort: rank[t.type] || 5 }, geometry: { type: 'Point', coordinates: t.c } };
     }) });
   }
+  renderQuick(open.filter(function (t) { return t.type === 'place'; }));
   var n = open.filter(function (t) { return t.type === 'main' || t.type === 'side' || t.type === 'act'; }).length;
   $('mcount').textContent = n; $('mcount').style.display = n ? 'inline-block' : 'none';
   if (panelOpen() && ptab === 'missoes') renderPanel();
+}
+
+/* ---------- atalhos dos lugares pessoais (canto superior direito) ---------- */
+function renderQuick(places) {
+  var q = $('quick'); if (!q) return;
+  q.innerHTML = places.map(function (t) {
+    return '<button data-id="' + esc(t.id) + '" aria-label="Ir para ' + esc(t.title) + '" title="' + esc(t.title) + '"><img src="' + iconURL(taskIcon(t)) + '" alt=""><span>' + esc(t.title) + '</span></button>';
+  }).join('');
+  q.style.display = places.length ? 'flex' : 'none';
 }
 
 /* ---------- painéis ---------- */
@@ -787,7 +867,7 @@ function autoMark(acc) {
   if (!autoVisit || !me || acc > 35 || map.getZoom() < 14.5) return;
   var p = map.project(me), c = map.getCanvas();
   if (p.x < 0 || p.y < 0 || p.x > c.clientWidth || p.y > c.clientHeight) return;
-  var fs = map.queryRenderedFeatures([[p.x - 4, p.y - 4], [p.x + 4, p.y + 4]], { layers: ['bld'] });
+  var fs = map.queryRenderedFeatures([[p.x - 4, p.y - 4], [p.x + 4, p.y + 4]], { layers: BLD() });
   var n = 0; fs.forEach(function (f) { if (addVisit(f.geometry)) n++; });
   if (n) toast('Construção marcada como visitada');
 }
@@ -802,6 +882,7 @@ var gsSeq = 0;
 function geoSearch(q, cb) {
   var id = ++gsSeq;
   if (q.trim().length < 3) return cb([]);
+  return remoteSearch(q, function (list) { if (id === gsSeq) cb(list); });
   fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&bounded=1&accept-language=pt-BR&viewbox=' + [R.w, R.n, R.e, R.s].join(',') + '&q=' + encodeURIComponent(q))
     .then(function (r) { return r.json(); })
     .then(function (list) {
@@ -817,33 +898,101 @@ function addrList(box, list, pick) {
   [].forEach.call(box.querySelectorAll('button'), function (b) { b.onclick = function (e) { e.stopPropagation(); pick(list[+b.dataset.i]); }; });
 }
 
-/* ---------- busca ---------- */
-var sT = null, sSeq = 0;
+/* ---------- busca com autocompletar ---------- */
+var sT = null, sSeq = 0, sItems = [], sSel = -1, sLocal = [], sRemote = [];
+function norm(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+function matches(name, q) {
+  var n = norm(name), w = norm(q).trim(); if (!w) return false;
+  return n.indexOf(w) === 0 || n.indexOf(' ' + w) > -1;
+}
+function remoteSearch(q, cb) {
+  var c = map ? map.getCenter() : { lng: -49.27, lat: -25.43 };
+  fetch('https://photon.komoot.io/api/?limit=8&lat=' + c.lat.toFixed(4) + '&lon=' + c.lng.toFixed(4) + '&bbox=' + [R.w, R.s, R.e, R.n].join(',') + '&q=' + encodeURIComponent(q))
+    .then(function (r) { if (!r.ok) throw new Error('photon'); return r.json(); })
+    .then(function (j) {
+      cb((j.features || []).map(function (f) {
+        var p = f.properties || {}, street = p.street ? p.street + (p.housenumber ? ', ' + p.housenumber : '') : '';
+        var label = p.name || street || p.city || 'Endereço';
+        var sub = [p.name ? street : '', p.district || p.locality || '', p.city || p.county || '', p.state === 'Santa Catarina' ? 'SC' : ''].filter(Boolean).join(', ');
+        return { c: f.geometry.coordinates, label: label, sub: sub };
+      }).filter(function (r) { return inRegionPoly(r.c); }));
+    })
+    .catch(function () {
+      fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&bounded=1&accept-language=pt-BR&viewbox=' + [R.w, R.n, R.e, R.s].join(',') + '&q=' + encodeURIComponent(q))
+        .then(function (r) { return r.json(); })
+        .then(function (list) {
+          cb(list.filter(function (r) { return inRegionPoly([+r.lon, +r.lat]); }).map(function (r) {
+            var parts = String(r.display_name).split(', ');
+            return { c: [+r.lon, +r.lat], label: r.name || parts[0], sub: parts.slice(1, 4).join(', ') };
+          }));
+        }).catch(function () { toast('Busca indisponível sem internet'); cb([]); });
+    });
+}
+function suggestLocal(q) {
+  if (q.trim().length < 2) { sLocal = []; sRemote = []; drawSuggest(); return; }
+  var out = [];
+  tasks.forEach(function (t) { if (!t.done && matches(t.title, q)) out.push({ kind: 'task', id: t.id, label: t.title, sub: TYPES[t.type].label, icon: taskIcon(t), c: t.c }); });
+  LANDMARKS.forEach(function (l, i) { if (matches(l.n, q)) out.push({ kind: 'tour', i: i, label: l.n, sub: 'Ponto turístico', icon: 'ic|' + TOUR + '|' + l.g + '|0', c: l.c }); });
+  PARKS.forEach(function (p, i) { if (p.n !== 'Parque' && matches(p.n, q)) out.push({ kind: 'park', i: i, label: p.n, sub: 'Parque', icon: 'ic|8a4fd8|ffffff|tree|0', c: p.c }); });
+  RISK.forEach(function (z, i) { if (matches(z.n, q)) out.push({ kind: 'risk', i: i, label: z.n, sub: 'Área de risco · ' + z.k, icon: 'ic|e0313b|ffffff|alert|0', c: z.c }); });
+  try {
+    var seen = {};
+    map.querySourceFeatures('om', { sourceLayer: 'poi' }).forEach(function (f) {
+      var nm = f.properties.name; if (!nm || seen[nm] || !matches(nm, q)) return; seen[nm] = 1;
+      var cat = poiCat(f.properties); if (cat === 'fun-tree' || LANDMARKS.some(function (l) { return norm(l.n) === norm(nm); })) return;
+      out.push({ kind: 'place', label: nm, sub: CAT_NAME[cat] || 'Local', icon: POI_ICONS[cat], c: f.geometry.coordinates });
+    });
+  } catch (e) {}
+  if (me) out.sort(function (a, b) { return (a.kind === 'place') - (b.kind === 'place') || dist(me, a.c) - dist(me, b.c); });
+  sLocal = out.slice(0, 6); drawSuggest();
+}
 function doSearch(q) {
   var id = ++sSeq;
-  if (q.trim().length < 3) { $('res').style.display = 'none'; return; }
-  fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&bounded=1&accept-language=pt-BR&viewbox=' + [R.w, R.n, R.e, R.s].join(',') + '&q=' + encodeURIComponent(q))
-    .then(function (r) { return r.json(); })
-    .then(function (list) {
-      if (id !== sSeq) return;
-      list = list.filter(function (r) { return inRegionPoly([+r.lon, +r.lat]); });
-      var box = $('res');
-      if (!list.length) { box.innerHTML = '<div style="padding:10px 16px;color:var(--mut)">Nada encontrado na região</div>'; box.style.display = 'block'; return; }
-      box.innerHTML = list.map(function (r, i) {
-        var parts = String(r.display_name).split(', ');
-        return '<button role="option" data-i="' + i + '"><b>' + esc(r.name || parts[0]) + '</b><small>' + esc(parts.slice(1, 5).join(', ')) + '</small></button>';
-      }).join('');
-      box.style.display = 'block';
-      [].forEach.call(box.querySelectorAll('button'), function (b) {
-        b.onclick = function () {
-          var r = list[+b.dataset.i], c = [+r.lon, +r.lat], parts = String(r.display_name).split(', ');
-          box.style.display = 'none'; $('q').blur(); follow = false; $('loc').classList.remove('on');
-          map.flyTo({ center: c, zoom: 17 });
-          setWaypoint(c, r.name || parts[0], parts.slice(1, 4).join(', '));
-        };
-      });
-    })
-    .catch(function () { if (id === sSeq) toast('Busca indisponível sem internet'); });
+  if (q.trim().length < 2) { sRemote = []; drawSuggest(); return; }
+  remoteSearch(q, function (list) {
+    if (id !== sSeq) return;
+    var names = {}; sLocal.forEach(function (s) { names[norm(s.label)] = 1; });
+    sRemote = list.filter(function (r) { return !names[norm(r.label)]; }).map(function (r) { r.kind = 'addr'; return r; });
+    drawSuggest();
+  });
+}
+function drawSuggest() {
+  var box = $('res'); sItems = sLocal.concat(sRemote); sSel = -1;
+  if (!sItems.length) { box.style.display = $('q').value.trim().length >= 2 && sRemote !== null ? 'none' : 'none'; box.innerHTML = ''; return; }
+  box.innerHTML = sItems.map(function (r, i) {
+    var ic = r.icon ? '<img src="' + iconURL(r.icon) + '" alt="">' : '<span class="ri"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.3" fill="currentColor"/></svg></span>';
+    return '<button role="option" data-i="' + i + '" id="opt' + i + '">' + ic + '<span><b>' + hl(r.label, $('q').value) + '</b><small>' + esc(r.sub || '') + (me ? ' · ' + fmtDist(dist(me, r.c)) : '') + '</small></span></button>';
+  }).join('');
+  box.style.display = 'block';
+  [].forEach.call(box.querySelectorAll('button'), function (b) { b.onclick = function () { pickSuggest(sItems[+b.dataset.i]); }; });
+}
+function hl(label, q) {
+  var n = norm(label), w = norm(q).trim(), i = n.indexOf(w); if (n.indexOf(' ' + w) > -1 && i !== 0) i = n.indexOf(' ' + w) + 1;
+  if (!w || i < 0) return esc(label);
+  return esc(label.slice(0, i)) + '<u>' + esc(label.slice(i, i + w.length)) + '</u>' + esc(label.slice(i + w.length));
+}
+function pickSuggest(r) {
+  if (!r) return;
+  $('res').style.display = 'none'; $('q').blur(); $('q').value = r.label; $('qx').style.display = 'grid';
+  follow = false; $('loc').classList.remove('on');
+  map.flyTo({ center: r.c, zoom: Math.max(map.getZoom(), 16.5) });
+  if (r.kind === 'task') showTask(r.id);
+  else if (r.kind === 'tour') showTour(r.i);
+  else if (r.kind === 'park') showPark(r.i);
+  else if (r.kind === 'risk') showZone({ zs: r.i });
+  else setWaypoint(r.c, r.label, r.sub);
+}
+function searchKeys(e) {
+  var box = $('res'), bs = box.querySelectorAll('button');
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!bs.length) return; e.preventDefault();
+    sSel = (sSel + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length;
+    [].forEach.call(bs, function (b, i) { b.classList.toggle('act', i === sSel); });
+    bs[sSel].scrollIntoView({ block: 'nearest' }); $('q').setAttribute('aria-activedescendant', 'opt' + sSel);
+  } else if (e.key === 'Enter') {
+    e.preventDefault(); clearTimeout(sT);
+    if (sItems.length) pickSuggest(sItems[sSel > -1 ? sSel : 0]); else doSearch(this.value);
+  } else if (e.key === 'Escape') { box.style.display = 'none'; }
 }
 
 /* ---------- eventos ---------- */
@@ -856,11 +1005,12 @@ function bindMap() {
     var p = e.point, box = [[p.x - 10, p.y - 18], [p.x + 10, p.y + 4]];
     var t = map.queryRenderedFeatures(box, { layers: ['tasks'] })[0]; if (t) return showTask(t.properties.id);
     var l = map.queryRenderedFeatures(box, { layers: ['tour'] })[0]; if (l) return showTour(l.properties.i);
-    var poi = map.queryRenderedFeatures([[p.x - 8, p.y - 14], [p.x + 8, p.y + 4]], { layers: ['poi'] })[0]; if (poi) return showPoi(poi);
-    var f0 = map.queryRenderedFeatures(p, { layers: ['vis'] })[0] || map.queryRenderedFeatures(p, { layers: ['bld'] })[0];
+    var pk = map.queryRenderedFeatures(box, { layers: ['parks'] })[0]; if (pk) return showPark(pk.properties.i);
+    var poi = map.queryRenderedFeatures([[p.x - 8, p.y - 14], [p.x + 8, p.y + 4]], { layers: map.getLayer('opoi') ? ['poi', 'opoi'] : ['poi'] })[0]; if (poi) return poi.layer.id === 'opoi' ? showOvPoi(poi) : showPoi(poi);
+    var f0 = map.queryRenderedFeatures(p, { layers: ['vis'] })[0] || map.queryRenderedFeatures(p, { layers: BLD() })[0];
     var dz = map.queryRenderedFeatures(p, { layers: ['danger'] }).sort(function (a, b) { return (b.properties.op || 0) - (a.properties.op || 0); })[0];
     if (dz && !(f0 && map.getZoom() >= 16)) return showZone(dz.properties);
-    var f = map.queryRenderedFeatures(p, { layers: ['vis'] })[0] || map.queryRenderedFeatures(p, { layers: ['bld'] })[0];
+    var f = map.queryRenderedFeatures(p, { layers: ['vis'] })[0] || map.queryRenderedFeatures(p, { layers: BLD() })[0];
     if (f) return showBld(f, e.lngLat);
     if (openSheet === 'card') hideCard();
   });
@@ -890,9 +1040,14 @@ function bindUI() {
   $('rclose').onclick = clearRoute;
   $('q').addEventListener('input', function () {
     $('qx').style.display = this.value ? 'grid' : 'none';
-    clearTimeout(sT); var v = this.value; sT = setTimeout(function () { doSearch(v); }, 550);
+    clearTimeout(sT); var v = this.value; suggestLocal(v); sT = setTimeout(function () { doSearch(v); }, 280);
   });
-  $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { clearTimeout(sT); doSearch(this.value); } });
+  $('q').addEventListener('keydown', searchKeys);
+  $('q').addEventListener('focus', function () { if (this.value.trim().length >= 2) suggestLocal(this.value); });
+  $('quick').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-id]'); if (!b) return; var t = findTask(b.dataset.id); if (!t) return;
+    follow = false; $('loc').classList.remove('on'); map.flyTo({ center: t.c, zoom: Math.max(map.getZoom(), 16) }); showTask(t.id);
+  });
   $('qx').onclick = function () { $('q').value = ''; $('qx').style.display = 'none'; $('res').style.display = 'none'; $('q').focus(); };
   $('menubtn').onclick = function () { panelOpen() ? closePanel() : openPanel(); };
   $('pclose').onclick = closePanel;

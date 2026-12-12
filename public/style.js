@@ -39,7 +39,7 @@ var L_FUN = {
   film: ['cinema', 'theatre'],
   pin: ['bowling_alley'],
   fish: ['fishing'],
-  ball: ['sports_centre', 'stadium', 'swimming_pool', 'swimming', 'golf', 'miniature_golf', 'billiards', 'amusement_arcade', 'water_park', 'theme_park', 'playground', 'escape_game', 'ice_rink', 'climbing', 'trampoline_park', 'sports_hall']
+  ball: ['stadium', 'golf', 'miniature_golf', 'billiards', 'amusement_arcade', 'water_park', 'theme_park', 'escape_game', 'ice_rink', 'climbing', 'trampoline_park', 'karting']
 };
 var COR = { neutro: 'f4f6f9|1c2433', roupa: 'ee4f9b|ffffff', lazer: '8a4fd8|ffffff' };
 var POI_ICONS = {
@@ -60,6 +60,28 @@ var POI_CAT = ['case',
 ].concat([].concat.apply([], Object.keys(L_FUN).map(function (g) { return [_has(L_FUN[g]), 'fun-' + g]; })))
  .concat([_has(L_SHOP), 'shop', '']);
 var POI_ICON = ['match', POI_CAT].concat([].concat.apply([], Object.keys(POI_ICONS).map(function (k) { return [k, POI_ICONS[k]]; }))).concat(['']);
+
+
+/* Categorias dos estabelecimentos da Overture Maps (texto da categoria principal) */
+var OVW = {
+  burger: ['fast_food', 'burger', 'hot_dog', 'fried_chicken'],
+  cafe: ['cafe', 'coffee', 'bakery', 'tea_room', 'patisserie', 'donut', 'juice_bar'],
+  food: ['restaurant', 'steakhouse', 'bistro', 'diner', 'eatery', 'food_court', 'pizzeria', 'churrascaria'],
+  bank: ['bank', 'credit_union'],
+  market: ['supermarket', 'grocery', 'convenience_store', 'butcher', 'greengrocer', 'fruits_and_vegetables', 'hypermarket', 'wholesale_store', 'market'],
+  cloth: ['clothing', 'shoe_store', 'fashion', 'boutique', 'lingerie'],
+  fun: { paw: ['zoo', 'aquarium'], film: ['movie_theater', 'cinema', 'theater', 'theatre'], pin: ['bowling'], fish: ['fishing'],
+    ball: ['pool_hall', 'billiard', 'arcade', 'amusement_park', 'water_park', 'go_kart', 'escape_room', 'trampoline', 'stadium'] },
+  shop: ['_store', 'shopping', 'shop']
+};
+var _ovRaw = ['coalesce', ['get', 'categories'], ['get', 'taxonomy'], ['get', 'basic_category'], ''];
+var _ovP = ['slice', _ovRaw, 0, ['case', ['>', ['index-of', 'altern', _ovRaw], -1], ['index-of', 'altern', _ovRaw], ['length', _ovRaw]]];
+var _ovHas = function (L) { return ['any'].concat(L.map(function (w) { return ['in', w, ['var', 'p']]; })); };
+var OV_CAT = ['let', 'p', _ovP, ['case',
+  _ovHas(OVW.burger), 'burger', _ovHas(OVW.cafe), 'cafe', _ovHas(OVW.food), 'food', _ovHas(OVW.bank), 'bank',
+  _ovHas(OVW.market), 'market', _ovHas(OVW.cloth), 'cloth'].concat(
+  [].concat.apply([], Object.keys(OVW.fun).map(function (g) { return [_ovHas(OVW.fun[g]), 'fun-' + g]; }))).concat([_ovHas(OVW.shop), 'shop', ''])];
+var OV_ICON = ['match', OV_CAT].concat([].concat.apply([], Object.keys(POI_ICONS).map(function (k) { return [k, POI_ICONS[k]]; }))).concat(['']);
 
 function poiCat(p) {
   var c = p['class'], s = p.subclass, h = function (L) { return L.indexOf(c) > -1 || L.indexOf(s) > -1; };
@@ -113,6 +135,7 @@ function buildStyle(C) {
       route: { type: 'geojson', data: EMPTY },
       danger: { type: 'geojson', data: EMPTY },
       tour: { type: 'geojson', data: EMPTY },
+      parks: { type: 'geojson', data: EMPTY },
       tasks: { type: 'geojson', data: EMPTY }
     },
     layers: [
@@ -164,6 +187,11 @@ function buildStyle(C) {
           'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9
         },
         paint: { 'text-color': '#1c2433', 'text-halo-color': '#f4f6f9', 'text-halo-width': 1.5 } },
+      { id: 'parks', type: 'symbol', source: 'parks', minzoom: 12.5,
+        layout: { 'icon-image': 'ic|8a4fd8|ffffff|tree|0', 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 12.5, 0.6, 16, 0.95], 'icon-padding': 4,
+          'symbol-sort-key': ['-', 0, ['get', 'a']],
+          'text-field': ['step', ['zoom'], '', 15.5, ['get', 'n']], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9 },
+        paint: { 'text-color': '#efe6ff', 'text-halo-color': 'rgba(26,34,50,0.9)', 'text-halo-width': 1.5 } },
       { id: 'tour', type: 'symbol', source: 'tour', minzoom: 10.5,
         layout: { 'icon-image': ['get', 'icon'], 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 10.5, 0.7, 15, 1.05],
           'text-field': ['step', ['zoom'], '', 14, ['get', 'n']], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9 },

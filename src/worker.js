@@ -56,6 +56,21 @@ async function api(req, env, url) {
   const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
 
   if (p === '/zones') return json({ now, zones: await activeZones(env, now) });
+  if (p === '/overture') {
+    const c = await env.DB.prepare("SELECT v FROM meta WHERE k = 'ovrel'").first();
+    let o = c ? JSON.parse(c.v) : null;
+    if (!o || now - o.ts > 86400e3) {
+      try {
+        const j = await (await fetch('https://stac.overturemaps.org/', { headers: { 'user-agent': 'MapaCWB' } })).json();
+        if (j && typeof j.latest === 'string') { o = { rel: j.latest, ts: now }; await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('ovrel', ?)").bind(JSON.stringify(o)).run(); }
+      } catch (e) {}
+    }
+    return json({ release: o ? o.rel : null });
+  }
+  if (p === '/diag' && req.method === 'POST') {
+    await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('diag', ?)").bind(JSON.stringify({ ts: now, ...body }).slice(0, 4000)).run();
+    return json({ ok: true });
+  }
   if (p === '/_scan' && env.DEV === '1') return json({ log: await scanNews(env, body) });
   if (p === '/status') return json({ now, last: JSON.parse(((await env.DB.prepare("SELECT v FROM meta WHERE k = 'lastlog'").first()) || { v: 'null' }).v), zones: (await env.DB.prepare('SELECT COUNT(*) AS n FROM zones WHERE expires > ?').bind(now).first()).n });
 
