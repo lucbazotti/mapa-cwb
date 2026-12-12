@@ -42,7 +42,14 @@ var NOITE = {
 /* Categorias dos pontos do OpenStreetMap */
 var L_CLOTH = ['clothes', 'shoes', 'boutique', 'fashion', 'fashion_accessories', 'clothing_store', 'shoe'];
 var L_MARKET = ['supermarket', 'convenience', 'greengrocer', 'grocery', 'butcher', 'deli', 'wholesale'];
-var L_SHOP = ['shop', 'jewelry', 'gift', 'books', 'furniture', 'toys', 'mobile_phone', 'electronics', 'hardware', 'sports', 'department_store', 'mall', 'cosmetics', 'optician', 'florist', 'pet', 'music', 'art_supply', 'stationery'];
+var L_SHOP = ['shop', 'jewelry', 'gift', 'books', 'furniture', 'toys', 'mobile_phone', 'electronics', 'hardware', 'sports', 'department_store', 'cosmetics', 'optician', 'florist', 'music', 'art_supply', 'stationery'];
+/* Novas categorias (OpenStreetMap) */
+var L_NEW = {
+  mall: ['mall'], pet: ['pet', 'veterinary'], bus: ['bus', 'bus_stop', 'bus_station'], pharmacy: ['pharmacy', 'chemist'],
+  fuel: ['fuel'], hospital: ['hospital', 'clinic'], gym: ['fitness_centre', 'fitness'], bar: ['bar', 'pub', 'beer', 'biergarten', 'nightclub'],
+  hotel: ['lodging', 'hotel', 'motel', 'hostel', 'guest_house'], parking: ['parking']
+};
+var NEW_GLYPH = { mall: 'mall', pet: 'paw', bus: 'bus', pharmacy: 'pharmacy', fuel: 'fuel', hospital: 'hospital', gym: 'gym', bar: 'bar', hotel: 'hotel', parking: 'parking' };
 var L_FUN = {
   tree: ['park', 'garden', 'nature_reserve'],
   paw: ['zoo', 'aquarium'],
@@ -57,22 +64,30 @@ var POI_ICONS = {
   bank: 'ic|' + COR.neutro + '|bank|0', food: 'ic|' + COR.neutro + '|food|0', burger: 'ic|' + COR.neutro + '|burger|0',
   shop: 'ic|' + COR.neutro + '|bag|0'
 };
+Object.keys(NEW_GLYPH).forEach(function (k) { POI_ICONS[k] = 'ic|' + COR.neutro + '|' + NEW_GLYPH[k] + '|0'; });
 Object.keys(L_FUN).forEach(function (g) { POI_ICONS['fun-' + g] = 'ic|' + COR.lazer + '|' + g + '|0'; });
 
 var _has = function (L) { return ['any', ['in', ['get', 'class'], ['literal', L]], ['in', ['get', 'subclass'], ['literal', L]]]; };
-var POI_CAT = ['case',
+var POI_CAT = ['case'].concat([].concat.apply([], Object.keys(L_NEW).map(function (k) { return [_has(L_NEW[k]), k]; }))).concat([
   _has(L_CLOTH), 'cloth',
   ['any', _has(L_MARKET), ['==', ['get', 'class'], 'grocery']], 'market',
   _has(['cafe', 'bakery']), 'cafe',
   _has(['bank']), 'bank',
   _has(['restaurant']), 'food',
   _has(['fast_food']), 'burger'
-].concat([].concat.apply([], Object.keys(L_FUN).map(function (g) { return [_has(L_FUN[g]), 'fun-' + g]; })))
+]).concat([].concat.apply([], Object.keys(L_FUN).map(function (g) { return [_has(L_FUN[g]), 'fun-' + g]; })))
  .concat([_has(L_SHOP), 'shop', '']);
 var POI_ICON = ['match', POI_CAT].concat([].concat.apply([], Object.keys(POI_ICONS).map(function (k) { return [k, POI_ICONS[k]]; }))).concat(['']);
 
 
 /* Categorias dos estabelecimentos da Overture Maps (texto da categoria principal) */
+var OVW_NEW = {
+  mall: ['shopping_center', 'shopping_mall', 'outlet_mall'], pet: ['pet_store', 'pet_shop', 'pet_groom', 'veterinar', 'pet_service', 'pet_sitting', 'animal_hospital'],
+  bus: ['bus_station', 'bus_stop', 'bus_terminal', 'transit_station'], pharmacy: ['pharmacy', 'drugstore', 'compounding'],
+  fuel: ['gas_station', 'fuel_station', 'petrol'], hospital: ['hospital', 'emergency_room', 'urgent_care', 'medical_center'],
+  gym: ['gym', 'fitness', 'crossfit', 'martial_arts', 'yoga_studio', 'pilates'], bar: ['"bar"', 'cocktail_bar', 'beer_bar', 'wine_bar', 'sports_bar', 'pub', 'night_club', 'nightclub', 'brewery', 'beer_garden', 'karaoke'],
+  hotel: ['hotel', 'motel', 'hostel', '"inn"', 'bed_and_breakfast', 'resort', 'pousada', 'guest_house'], parking: ['parking']
+};
 var OVW = {
   burger: ['fast_food', 'burger', 'hot_dog', 'fried_chicken'],
   cafe: ['cafe', 'coffee', 'bakery', 'tea_room', 'patisserie', 'donut', 'juice_bar'],
@@ -87,14 +102,15 @@ var OVW = {
 var _ovRaw = ['coalesce', ['get', 'taxonomy'], ['get', 'categories'], ['get', 'basic_category'], ''];
 var _ovP = ['slice', _ovRaw, 0, ['case', ['>', ['index-of', 'altern', _ovRaw], -1], ['index-of', 'altern', _ovRaw], ['length', _ovRaw]]];
 var _ovHas = function (L) { return ['any'].concat(L.map(function (w) { return ['in', w, ['var', 'p']]; })); };
-var OV_CAT = ['let', 'p', _ovP, ['case',
+var OV_CAT = ['let', 'p', _ovP, ['case'].concat([].concat.apply([], Object.keys(OVW_NEW).map(function (k) { return [_ovHas(OVW_NEW[k]), k]; }))).concat([
   _ovHas(OVW.burger), 'burger', _ovHas(OVW.cafe), 'cafe', _ovHas(OVW.food), 'food', _ovHas(OVW.bank), 'bank',
-  _ovHas(OVW.market), 'market', _ovHas(OVW.cloth), 'cloth'].concat(
+  _ovHas(OVW.market), 'market', _ovHas(OVW.cloth), 'cloth']).concat(
   [].concat.apply([], Object.keys(OVW.fun).map(function (g) { return [_ovHas(OVW.fun[g]), 'fun-' + g]; }))).concat([_ovHas(OVW.shop), 'shop', ''])];
 var OV_ICON = ['match', OV_CAT].concat([].concat.apply([], Object.keys(POI_ICONS).map(function (k) { return [k, POI_ICONS[k]]; }))).concat(['']);
 
 function poiCat(p) {
   var c = p['class'], s = p.subclass, h = function (L) { return L.indexOf(c) > -1 || L.indexOf(s) > -1; };
+  for (var nk in L_NEW) if (h(L_NEW[nk])) return nk;
   if (h(L_CLOTH)) return 'cloth';
   if (h(L_MARKET) || c === 'grocery') return 'market';
   if (h(['cafe', 'bakery'])) return 'cafe';
@@ -146,7 +162,8 @@ function buildStyle(C) {
       danger: { type: 'geojson', data: EMPTY },
       tour: { type: 'geojson', data: EMPTY },
       parks: { type: 'geojson', data: EMPTY },
-      tasks: { type: 'geojson', data: EMPTY }
+      tasks: { type: 'geojson', data: EMPTY },
+      acc: { type: 'geojson', data: EMPTY }
     },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': C.land } },
@@ -180,6 +197,9 @@ function buildStyle(C) {
       { id: 'mask', type: 'fill', source: 'mask', paint: { 'fill-color': C.outside || '#1b2335', 'fill-opacity': 0.9 } },
       { id: 'mask-fade', type: 'line', source: 'mask', layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': C.outside || '#1b2335', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 16, 12, 30, 16, 44], 'line-blur': ['interpolate', ['linear'], ['zoom'], 6, 16, 12, 30, 16, 44] } },
+      { id: 'acc', type: 'circle', source: 'acc',
+        paint: { 'circle-color': '#5aa9ff', 'circle-opacity': 0.13, 'circle-stroke-color': '#5aa9ff', 'circle-stroke-opacity': 0.55, 'circle-stroke-width': 1.2,
+          'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 0, ['*', ['get', 'r'], 1.4147e-5], 22, ['*', ['get', 'r'], 59.34]], 'circle-pitch-alignment': 'map' } },
       { id: 'route-case', type: 'line', source: 'route', layout: round, paint: { 'line-color': '#ffffff', 'line-width': z(10, 5, 16, 12, 18, 18) } },
       { id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': C.accent, 'line-width': z(10, 3, 16, 8, 18, 13) } },
       { id: 'street-name', type: 'symbol', source: 'om', 'source-layer': 'transportation_name', minzoom: 14,
@@ -190,7 +210,7 @@ function buildStyle(C) {
         paint: { 'text-color': C.waterText || '#eaf6fb', 'text-halo-color': C.waterHalo || '#1f6f8e', 'text-halo-width': 1 } },
       { id: 'poi', type: 'symbol', source: 'om', 'source-layer': 'poi', minzoom: 14, filter: ['!=', POI_ICON, ''],
         layout: {
-          'icon-image': ['step', ['zoom'], ['match', POI_CAT, 'shop', '', POI_ICON], 16, POI_ICON], 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.72, 17, 1],
+          'icon-image': ['step', ['zoom'], ['match', POI_CAT, ['shop', 'bus', 'parking'], '', POI_ICON], 16, POI_ICON], 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.72, 17, 1],
           'icon-padding': 7, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99],
           'text-field': ['step', ['zoom'], '', 17, nm], 'text-font': ['Noto Sans Bold'], 'text-size': 11,
           'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9
