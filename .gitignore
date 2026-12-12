@@ -2,3 +2,4 @@ node_modules/
 .wrangler/
 public/icons/
 package-lock.json
+node_modules
