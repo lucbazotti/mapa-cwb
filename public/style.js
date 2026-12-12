@@ -1,0 +1,183 @@
+/* Estilo do mapa: paleta inspirada no mapa do jogo, dados OpenStreetMap via OpenFreeMap */
+var PALETA = {
+  out: '#1a2232',        // fora da região
+  land: '#c3c8d0',       // quadras / chão
+  civic: '#c8ccd5',
+  ind: '#bcc2cb',
+  road: '#dde1e6',
+  roadEdge: '#eff1f4',
+  svc: '#d6dbe1',
+  path: '#d2d7de',
+  rail: '#a9b1bd',
+  hwy: '#e8e0c2',
+  hwyEdge: '#f4f0de',
+  hwyLine: '#d5c27c',
+  water: '#2f97bd',
+  waterHi: '#63bad8',
+  park: '#69a184',
+  grass: '#6fa58a',
+  farm: '#86ad98',
+  wood: '#5a907a',
+  wet: '#68a08f',
+  sand: '#e2cd96',
+  pitch: '#7cae8f',
+  bld: '#a9b9d6',
+  bldEdge: '#8e9fc2',
+  bldShade: '#97a7c6',
+  visit: '#7385af',
+  visitEdge: '#5b6d9a',
+  accent: '#e8458f'
+};
+
+/* Categorias dos pontos do OpenStreetMap */
+var L_CLOTH = ['clothes', 'shoes', 'boutique', 'fashion', 'fashion_accessories', 'clothing_store', 'shoe'];
+var L_MARKET = ['supermarket', 'convenience', 'greengrocer', 'grocery', 'butcher', 'deli', 'wholesale'];
+var L_SHOP = ['shop', 'jewelry', 'gift', 'books', 'furniture', 'toys', 'mobile_phone', 'electronics', 'hardware', 'sports', 'department_store', 'mall', 'cosmetics', 'optician', 'florist', 'pet', 'music', 'art_supply', 'stationery'];
+var L_FUN = {
+  tree: ['park', 'garden', 'nature_reserve'],
+  paw: ['zoo', 'aquarium'],
+  film: ['cinema', 'theatre'],
+  pin: ['bowling_alley'],
+  fish: ['fishing'],
+  ball: ['sports_centre', 'stadium', 'swimming_pool', 'swimming', 'golf', 'miniature_golf', 'billiards', 'amusement_arcade', 'water_park', 'theme_park', 'playground', 'escape_game', 'ice_rink', 'climbing', 'trampoline_park', 'sports_hall']
+};
+var COR = { neutro: 'f4f6f9|1c2433', roupa: 'ee4f9b|ffffff', lazer: '8a4fd8|ffffff' };
+var POI_ICONS = {
+  cloth: 'ic|' + COR.roupa + '|shirt|0', market: 'ic|' + COR.neutro + '|cart|0', cafe: 'ic|' + COR.neutro + '|cup|0',
+  bank: 'ic|' + COR.neutro + '|bank|0', food: 'ic|' + COR.neutro + '|food|0', burger: 'ic|' + COR.neutro + '|burger|0',
+  shop: 'ic|' + COR.neutro + '|bag|0'
+};
+Object.keys(L_FUN).forEach(function (g) { POI_ICONS['fun-' + g] = 'ic|' + COR.lazer + '|' + g + '|0'; });
+
+var _has = function (L) { return ['any', ['in', ['get', 'class'], ['literal', L]], ['in', ['get', 'subclass'], ['literal', L]]]; };
+var POI_CAT = ['case',
+  _has(L_CLOTH), 'cloth',
+  ['any', _has(L_MARKET), ['==', ['get', 'class'], 'grocery']], 'market',
+  _has(['cafe', 'bakery']), 'cafe',
+  _has(['bank']), 'bank',
+  _has(['restaurant']), 'food',
+  _has(['fast_food']), 'burger'
+].concat([].concat.apply([], Object.keys(L_FUN).map(function (g) { return [_has(L_FUN[g]), 'fun-' + g]; })))
+ .concat([_has(L_SHOP), 'shop', '']);
+var POI_ICON = ['match', POI_CAT].concat([].concat.apply([], Object.keys(POI_ICONS).map(function (k) { return [k, POI_ICONS[k]]; }))).concat(['']);
+
+function poiCat(p) {
+  var c = p['class'], s = p.subclass, h = function (L) { return L.indexOf(c) > -1 || L.indexOf(s) > -1; };
+  if (h(L_CLOTH)) return 'cloth';
+  if (h(L_MARKET) || c === 'grocery') return 'market';
+  if (h(['cafe', 'bakery'])) return 'cafe';
+  if (h(['bank'])) return 'bank';
+  if (h(['restaurant'])) return 'food';
+  if (h(['fast_food'])) return 'burger';
+  for (var g in L_FUN) if (h(L_FUN[g])) return 'fun-' + g;
+  return 'shop';
+}
+
+function buildStyle(C) {
+  var EMPTY = { type: 'FeatureCollection', features: [] };
+  var z = function () { return ['interpolate', ['exponential', 1.55], ['zoom']].concat([].slice.call(arguments)); };
+  var cls = function (a) { return ['in', ['get', 'class'], ['literal', a]]; };
+  var line = function (a) { return ['all', ['==', ['geometry-type'], 'LineString'], cls(a)]; };
+  var nm = ['coalesce', ['get', 'name:pt'], ['get', 'name']];
+  var round = { 'line-join': 'round', 'line-cap': 'round' };
+  var T = 'transportation';
+
+  var roads = [
+    { id: 'svc', f: ['service', 'track'], min: 14, fill: C.svc, edge: C.roadEdge,
+      w: z(14, 0.8, 16, 3, 18, 9), c: z(14, 1.6, 16, 5, 18, 12) },
+    { id: 'minor', f: ['tertiary', 'minor'], min: 11, fill: C.road, edge: C.roadEdge,
+      w: z(12, 0.6, 14, 2, 16, 6, 18, 16), c: z(12, 1.2, 14, 3.4, 16, 8.5, 18, 20) },
+    { id: 'major', f: ['primary', 'secondary'], min: 8, fill: C.road, edge: C.roadEdge,
+      w: z(10, 0.8, 13, 3, 16, 10, 18, 24), c: z(10, 1.4, 13, 4.5, 16, 13, 18, 29) },
+    { id: 'hwy', f: ['motorway', 'trunk'], min: 6, fill: C.hwy, edge: C.hwyEdge,
+      w: z(8, 1, 12, 3.5, 16, 16, 18, 36), c: z(8, 1.6, 12, 5, 16, 20, 18, 42) }
+  ];
+  var roadLayers = [];
+  roads.forEach(function (r) {
+    roadLayers.push({ id: r.id + '-case', type: 'line', source: 'om', 'source-layer': T, minzoom: r.min, filter: line(r.f), layout: round, paint: { 'line-color': r.edge, 'line-width': r.c } });
+  });
+  roads.forEach(function (r) {
+    roadLayers.push({ id: r.id, type: 'line', source: 'om', 'source-layer': T, minzoom: r.min, filter: line(r.f), layout: round, paint: { 'line-color': r.fill, 'line-width': r.w } });
+  });
+  roadLayers.push({ id: 'hwy-lanes', type: 'line', source: 'om', 'source-layer': T, minzoom: 13, filter: line(['motorway', 'trunk']), layout: round,
+    paint: { 'line-color': C.hwyLine, 'line-width': z(13, 0.6, 18, 1.6), 'line-gap-width': z(13, 1.2, 16, 7, 18, 15) } });
+
+  return {
+    version: 8,
+    name: 'Mapa CWB',
+    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sources: {
+      om: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
+      visited: { type: 'geojson', data: EMPTY },
+      mask: { type: 'geojson', data: EMPTY },
+      route: { type: 'geojson', data: EMPTY },
+      danger: { type: 'geojson', data: EMPTY },
+      tour: { type: 'geojson', data: EMPTY },
+      tasks: { type: 'geojson', data: EMPTY }
+    },
+    layers: [
+      { id: 'bg', type: 'background', paint: { 'background-color': C.land } },
+      { id: 'landcover', type: 'fill', source: 'om', 'source-layer': 'landcover',
+        paint: { 'fill-antialias': false, 'fill-color': ['match', ['get', 'class'], 'wood', C.wood, 'grass', C.grass, 'farmland', C.farm, 'wetland', C.wet, 'sand', C.sand, 'rock', '#b7bdc6', C.grass] } },
+      { id: 'landuse', type: 'fill', source: 'om', 'source-layer': 'landuse',
+        filter: cls(['cemetery', 'stadium', 'pitch', 'playground', 'industrial', 'railway', 'hospital', 'school', 'college', 'university', 'commercial', 'retail']),
+        paint: { 'fill-color': ['match', ['get', 'class'], ['cemetery'], C.grass, ['stadium', 'pitch', 'playground'], C.pitch, ['industrial', 'railway'], C.ind, C.civic] } },
+      { id: 'park', type: 'fill', source: 'om', 'source-layer': 'park', paint: { 'fill-color': C.park } },
+      { id: 'water', type: 'fill', source: 'om', 'source-layer': 'water', filter: ['!=', ['get', 'brunnel'], 'tunnel'], paint: { 'fill-color': C.water } },
+      { id: 'water-edge', type: 'line', source: 'om', 'source-layer': 'water', paint: { 'line-color': C.waterHi, 'line-width': z(10, 0.5, 16, 2.5), 'line-blur': 1 } },
+      { id: 'waterway', type: 'line', source: 'om', 'source-layer': 'waterway', filter: ['!=', ['get', 'brunnel'], 'tunnel'], layout: round,
+        paint: { 'line-color': C.water, 'line-width': z(10, 0.6, 14, 1.6, 18, 6) } },
+      { id: 'aero-area', type: 'fill', source: 'om', 'source-layer': 'aeroway', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': C.svc } },
+      { id: 'aero-line', type: 'line', source: 'om', 'source-layer': 'aeroway', filter: line(['runway', 'taxiway']),
+        paint: { 'line-color': C.road, 'line-width': z(11, 1, 16, 30) } },
+      { id: 'path', type: 'line', source: 'om', 'source-layer': T, minzoom: 15, filter: line(['path']),
+        paint: { 'line-color': C.path, 'line-width': z(15, 1, 18, 2.5), 'line-dasharray': [2, 1.5] } },
+      { id: 'rail', type: 'line', source: 'om', 'source-layer': T, minzoom: 11, filter: line(['rail', 'transit']),
+        paint: { 'line-color': C.rail, 'line-width': z(11, 0.6, 16, 2), 'line-dasharray': [3, 2] } }
+    ].concat(roadLayers).concat([
+      { id: 'bld-shade', type: 'fill', source: 'om', 'source-layer': 'building', minzoom: 14,
+        paint: { 'fill-color': C.bldShade, 'fill-translate': [1.2, 1.8], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 15, 1] } },
+      { id: 'bld', type: 'fill', source: 'om', 'source-layer': 'building', minzoom: 13,
+        paint: { 'fill-color': C.bld, 'fill-outline-color': C.bldEdge, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.5, 1] } },
+      { id: 'vis', type: 'fill', source: 'visited', paint: { 'fill-color': C.visit, 'fill-outline-color': C.visitEdge } },
+      { id: 'danger', type: 'fill', source: 'danger',
+        paint: { 'fill-color': '#c2213a', 'fill-opacity': ['coalesce', ['get', 'op'], 0.3] } },
+      { id: 'danger-line', type: 'line', source: 'danger', layout: { 'line-join': 'miter' },
+        paint: { 'line-color': '#e0313b', 'line-opacity': 0.95, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1, 16, 2.2] } },
+      { id: 'mask', type: 'fill', source: 'mask', paint: { 'fill-color': C.out, 'fill-opacity': 0.96 } },
+      { id: 'mask-fade', type: 'line', source: 'mask', layout: round,
+        paint: { 'line-color': C.out, 'line-opacity': 0.8, 'line-width': z(9, 24, 12, 60, 15, 170, 18, 420), 'line-blur': z(9, 24, 12, 60, 15, 170, 18, 420) } },
+            { id: 'mask-edge', type: 'line', source: 'mask', paint: { 'line-color': '#eef2f7', 'line-width': 1, 'line-opacity': 0.18 } },
+      { id: 'route-case', type: 'line', source: 'route', layout: round, paint: { 'line-color': '#ffffff', 'line-width': z(10, 5, 16, 12, 18, 18) } },
+      { id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': C.accent, 'line-width': z(10, 3, 16, 8, 18, 13) } },
+      { id: 'street-name', type: 'symbol', source: 'om', 'source-layer': 'transportation_name', minzoom: 14,
+        layout: { 'symbol-placement': 'line', 'text-field': nm, 'text-font': ['Noto Sans Regular'], 'text-size': z(14, 10, 18, 13), 'text-max-angle': 30 },
+        paint: { 'text-color': '#4f5a6b', 'text-halo-color': '#e7eaee', 'text-halo-width': 1.4 } },
+      { id: 'water-name', type: 'symbol', source: 'om', 'source-layer': 'water_name', minzoom: 12,
+        layout: { 'text-field': nm, 'text-font': ['Noto Sans Italic'], 'text-size': 12 },
+        paint: { 'text-color': '#eaf6fb', 'text-halo-color': '#1f6f8e', 'text-halo-width': 1 } },
+      { id: 'poi', type: 'symbol', source: 'om', 'source-layer': 'poi', minzoom: 14, filter: ['!=', POI_ICON, ''],
+        layout: {
+          'icon-image': ['step', ['zoom'], ['match', POI_CAT, 'shop', '', POI_ICON], 16, POI_ICON], 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.72, 17, 1],
+          'icon-padding': 7, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99],
+          'text-field': ['step', ['zoom'], '', 17, nm], 'text-font': ['Noto Sans Bold'], 'text-size': 11,
+          'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9
+        },
+        paint: { 'text-color': '#1c2433', 'text-halo-color': '#f4f6f9', 'text-halo-width': 1.5 } },
+      { id: 'tour', type: 'symbol', source: 'tour', minzoom: 10.5,
+        layout: { 'icon-image': ['get', 'icon'], 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 10.5, 0.7, 15, 1.05],
+          'text-field': ['step', ['zoom'], '', 14, ['get', 'n']], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9 },
+        paint: { 'text-color': '#fff4c8', 'text-halo-color': 'rgba(26,34,50,0.9)', 'text-halo-width': 1.6 } },
+      { id: 'tasks', type: 'symbol', source: 'tasks',
+        layout: { 'icon-image': ['get', 'icon'], 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'symbol-sort-key': ['get', 'sort'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.8, 15, 1.1],
+          'text-field': ['step', ['zoom'], '', 15.5, ['get', 'title']], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9 },
+        paint: { 'icon-opacity': ['case', ['==', ['get', 'exp'], 1], 0.55, 1], 'text-color': '#ffffff', 'text-halo-color': 'rgba(26,34,50,0.9)', 'text-halo-width': 1.6 } },
+      { id: 'hood', type: 'symbol', source: 'om', 'source-layer': 'place', minzoom: 11.5, maxzoom: 16.5, filter: cls(['suburb', 'neighbourhood', 'quarter']),
+        layout: { 'text-field': ['upcase', nm], 'text-font': ['Noto Sans Bold'], 'text-size': z(11.5, 11, 14, 15, 16, 19), 'text-letter-spacing': 0.04, 'text-max-width': 8 },
+        paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(26,34,50,0.85)', 'text-halo-width': 1.8, 'text-halo-blur': 0.6 } },
+      { id: 'city', type: 'symbol', source: 'om', 'source-layer': 'place', maxzoom: 12.5, filter: cls(['city', 'town']),
+        layout: { 'text-field': ['upcase', nm], 'text-font': ['Noto Sans Regular'], 'text-size': z(9, 16, 12, 30), 'text-letter-spacing': 0.35 },
+        paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(26,34,50,0.45)', 'text-halo-width': 1.2, 'text-halo-blur': 1.2 } }
+    ])
+  };
+}

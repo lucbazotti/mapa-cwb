@@ -1,0 +1,44 @@
+MAPA CWB - como publicar e instalar
+
+O app agora tem duas partes que ficam juntas na Cloudflare (gratuito):
+- o app (mapa, tarefas, legenda);
+- o servidor, que busca notícias de crimes a cada 5 minutos, guarda o grupo,
+  a localização em tempo real e as tarefas compartilhadas.
+
+PUBLICAR (uma vez, no computador, cerca de 10 minutos)
+1. Crie uma conta gratuita em https://dash.cloudflare.com/sign-up
+2. Instale o Node.js (versão LTS) em https://nodejs.org
+3. Descompacte esta pasta. Abra a pasta "mapa-cwb" no Explorador de Arquivos,
+   clique na barra de endereço, digite cmd e tecle Enter (no Mac: abra o
+   Terminal e digite cd seguido de um espaço e arraste a pasta para a janela).
+4. Digite os dois comandos abaixo, um de cada vez:
+      npm install
+      npm run publicar
+5. O navegador vai abrir para você autorizar o acesso à sua conta Cloudflare.
+   Na primeira publicação, a Cloudflare pode pedir para escolher um nome de
+   subdomínio (por exemplo, seu nome). Aceite.
+6. No final aparece o link do app, terminando em .workers.dev.
+
+ATUALIZAR no futuro: substitua os arquivos pela versão nova e rode de novo
+   npm run publicar
+
+INSTALAR NO CELULAR
+- Android (Chrome): abra o link > menu (três pontos) > "Instalar app".
+- iPhone (Safari): abra o link > Compartilhar > "Adicionar à Tela de Início".
+- Permita o acesso à localização.
+
+GRUPO (você e sua namorada)
+1. Toque em Grupo > Criar grupo. Aparece um código de 6 letras.
+2. Toque em "Copiar convite" e mande pelo WhatsApp.
+3. Ela instala o app pelo mesmo link, toca em Grupo > Entrar com código.
+4. Pronto: cada um vê a posição do outro e pode criar tarefas "Para quem":
+   Eu, a outra pessoa ou Todos.
+Observação: a localização é enviada enquanto o app está aberto na tela. Um app
+instalado pelo navegador não consegue rastrear em segundo plano.
+
+ZONAS DE RISCO
+- Áreas de risco conhecidas: pesquisa prévia com dados da Sesp-PR, Prefeitura,
+  Polícia Civil e imprensa local (furtos frequentes e áreas de tráfico).
+- Ocorrências recentes: o servidor lê notícias de crimes das cidades da região
+  a cada 5 minutos, identifica o bairro ou a rua citados e marca a área por
+  24 horas (48 horas em casos de violência grave).

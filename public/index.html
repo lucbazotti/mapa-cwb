@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mapa CWB</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="description" content="Mapa de Curitiba, São José dos Pinhais e Campo Largo com visual de mapa de jogo, missões e tarefas.">
+<meta name="theme-color" content="#1a2232">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mapa CWB">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Oswald:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+:root{--out:#1a2232;--panel:rgba(24,31,45,.95);--ink:#eef1f6;--mut:#a9b3c4;--acc:#e8458f;--ok:#7fdc8c;--line:rgba(255,255,255,.12);
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--out);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden}
+#map{position:fixed;inset:0}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.h{font-family:Oswald,'Arial Narrow',sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.01em}
+.pane{background:var(--panel);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.x{position:absolute;top:8px;right:6px;width:40px;height:40px;display:grid;place-items:center;border-radius:50%}
+.sheet{position:fixed;z-index:7;border-top:3px solid var(--acc);border-radius:4px 4px 10px 10px;padding:14px 16px;display:none;overflow:auto;
+  left:calc(var(--sl) + 10px);right:calc(var(--sr) + 10px);bottom:calc(var(--sb) + 12px);max-height:calc(100% - var(--st) - 80px)}
+@media(min-width:760px){.sheet.side{left:auto;right:calc(var(--sr) + 16px);top:calc(var(--st) + 16px);bottom:auto;width:400px;max-height:calc(100% - var(--st) - 32px)}}
+.sheet h2{margin:0 0 8px;font-size:22px;padding-right:36px}
+.btn{min-height:44px;border-radius:6px;padding:8px 14px;background:rgba(255,255,255,.1);font-weight:600}
+.btn.p{background:var(--acc);color:#fff}
+.btn.d{color:#ff9db8}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* busca */
+#top{position:fixed;top:calc(var(--st) + 10px);left:calc(var(--sl) + 10px);right:calc(var(--sr) + 10px);max-width:440px;z-index:5}
+#sbox{display:flex;align-items:center;gap:8px;padding:0 6px 0 14px;height:48px;border-radius:24px}
+#sbox svg{flex:none;opacity:.8}
+#q{flex:1;height:100%;background:none;border:0;color:var(--ink);font:500 16px Barlow,sans-serif;outline:none}
+#q::placeholder{color:var(--mut)}
+#qx{width:40px;height:40px;border-radius:50%;display:none;place-items:center}
+#res{margin-top:8px;max-height:52vh;overflow:auto;display:none;padding:6px 0}
+#res button{display:block;width:100%;text-align:left;padding:10px 16px}
+#res button:hover,#res button:focus-visible{background:rgba(255,255,255,.07)}
+#res b{display:block;font-weight:600}
+#res small{color:var(--mut);font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rbar{margin-top:8px;display:none;align-items:center;gap:12px;padding:10px 8px 10px 14px;border-top:3px solid var(--acc)}
+#rbar .h{font-size:15px;color:var(--acc)}
+#rinfo{flex:1;font-weight:600}
+#rclose{position:static}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Mapa"></div>
+
+<style>
+#boot{position:fixed;inset:0;display:grid;place-items:center;z-index:20;background:var(--out);transition:opacity .4s}
+#boot p{font-size:15px;color:var(--mut);margin:10px 0 0;text-align:center}
+#boot .h{font-size:30px;color:#fff;text-align:center}
+</style>
+<div id="boot"><div><div class="h">Mapa CWB</div><p id="bootmsg">Carregando o mapa…</p></div></div>
+
+<div id="top">
+  <div id="sbox" class="pane">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg>
+    <input id="q" type="search" placeholder="Buscar endereço ou lugar" autocomplete="off" enterkeyhint="search" aria-label="Buscar endereço ou lugar">
+    <button id="qx" aria-label="Limpar busca"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div id="res" class="pane" role="listbox"></div>
+  <div id="rbar" class="pane"><span class="h">Rota</span><span id="rinfo"></span>
+    <button id="rclose" class="x" aria-label="Cancelar rota"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+</div>
+
+<style>
+#side{position:fixed;right:calc(var(--sr) + 12px);bottom:calc(var(--sb) + 24px);display:flex;flex-direction:column;gap:10px;z-index:4;transition:bottom .25s}
+#side button{width:48px;height:48px;border-radius:50%;display:grid;place-items:center}
+#side #add{background:var(--acc);color:#fff}
+#loc.on{color:var(--acc)}
+#side #north{display:none}
+#pills{position:fixed;left:calc(var(--sl) + 12px);bottom:calc(var(--sb) + 24px);z-index:4;display:flex;gap:8px;transition:bottom .25s}
+#pills button{height:44px;padding:0 16px;border-radius:22px;display:flex;align-items:center;gap:8px;font-size:15px}
+#pills{flex-wrap:wrap;max-width:calc(100% - 90px)}
+#pills{gap:6px}#pills button{padding:0 12px;font-size:14px;height:42px}
+#mcount{background:var(--acc);color:#fff;border-radius:10px;font:600 12px Barlow,sans-serif;padding:1px 7px;display:none}
+</style>
+<div id="side">
+  <button id="north" class="pane" aria-label="Apontar para o norte"><svg id="nsvg" width="22" height="22" viewBox="0 0 24 24"><path d="M12 2l5 10h-10z" fill="#e8458f"/><path d="M12 22l-5-10h10z" fill="#c9d0db"/></svg></button>
+  <button id="add" class="pane" aria-label="Nova tarefa"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="zin" class="pane" aria-label="Aproximar"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="zout" class="pane" aria-label="Afastar"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+  <button id="loc" class="pane" aria-label="Minha localização"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6.5" stroke-dasharray="3.2 2.2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" stroke-linecap="round"/></svg></button>
+</div>
+<div id="pills">
+  <button id="listbtn" class="pane h" aria-expanded="false">Missões <span id="mcount"></span></button>
+  <button id="grpbtn" class="pane h" aria-expanded="false">Grupo</button>
+  <button id="legbtn" class="pane h" aria-expanded="false">Legenda</button>
+</div>
+
+<style>
+#card.mission{background:rgba(29,36,52,.95);border-top:2px solid var(--mc);border-radius:3px;padding:12px 14px 14px}
+#card .mh{display:flex;align-items:center;gap:12px}
+#card .av{width:48px;height:48px;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:2px}
+#card .av img{width:38px;height:auto}
+#card .av img.ph{width:100%;height:100%;object-fit:cover}
+@media(max-width:500px){#card h2{font-size:21px!important}}
+#card h2{margin:0;font-size:25px;line-height:1.05;flex:1;padding:0;letter-spacing:.01em}
+#card .gps{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;flex:none}
+#card .cx{position:static;width:34px;height:34px;flex:none;color:#aeb6c6}
+#card .ms{font:600 13px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.04em;margin:8px 0 0}
+#card .md{margin:8px 0 0;font:400 18px/1.4 Barlow,sans-serif;color:#eef1f6}
+#card .rows{margin-top:10px;border-top:1px solid var(--line)}
+#card .row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:15px}
+#card .row span:first-child{font-family:Oswald,sans-serif;text-transform:uppercase;font-size:13px;letter-spacing:.03em;color:#c9d0dc;flex:none}
+#card .row span:last-child{font-weight:600;text-align:right}
+#card .acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+#card .acts button{flex:1 1 120px;min-height:42px;font-size:15px}
+#card.danger{background:rgba(29,36,52,.95);border:2px solid #e0313b;border-radius:3px;padding:12px 14px 14px}
+#card.danger .cx{position:absolute;top:6px;right:6px}
+#card .dzt{margin:0 30px 8px 0;font:500 18px/1.35 Barlow,sans-serif;color:#fff}
+#card .dzr{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.12);font:600 14px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em;color:#f1f3f7}
+#card .dzr svg{color:#ff4a5a;flex:none}
+#card .dzd{margin:8px 0 0;font-size:15px;color:#c9d0dc}
+.okc{color:var(--ok)}.bad{color:#ff8a8a}
+#grp .phrow{display:flex;gap:12px;align-items:center;margin-top:6px}
+#grp .phbig{width:56px;height:56px;border-radius:4px;background:rgba(255,255,255,.08);display:grid;place-items:center;font-size:11px;color:var(--mut);overflow:hidden;flex:none}
+#grp .phbig img,.mb img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.mb{overflow:hidden}
+</style>
+<div id="card" class="pane sheet side" role="dialog" aria-live="polite"></div>
+
+<style>
+@media(min-width:760px){#leg{right:auto;width:370px}}
+#leg h3{margin:14px 0 4px;font-size:15px;color:var(--acc)}
+#leg .it{display:flex;align-items:center;gap:12px;width:100%;padding:5px 0;min-height:42px;text-align:left}
+#leg .it img{width:28px;flex:none}
+#leg .it .t{flex:1;font-weight:500;font-size:15px}
+#leg .it .t small{display:block;color:var(--mut);font-size:13px;font-weight:400}
+#leg .ck{width:22px;height:22px;border-radius:5px;border:2px solid var(--mut);display:grid;place-items:center;flex:none}
+#leg [aria-pressed=true] .ck{background:var(--acc);border-color:var(--acc)}
+#leg [aria-pressed=false]{opacity:.55}
+#leg .sw{display:inline-block;width:28px;height:20px;border-radius:4px;flex:none}
+#leg .info{font-size:14px;color:var(--mut);margin-top:8px}
+</style>
+<div id="leg" class="pane sheet" role="dialog" aria-label="Legenda">
+  <button class="x" id="legx" aria-label="Fechar legenda"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <h2 class="h">Legenda</h2>
+  <div id="legbody"></div>
+  <button class="it" id="auto" aria-pressed="true"><span class="ck"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span><span class="t">Marcar visitas automaticamente pelo GPS</span></button>
+  <div class="info" id="vcount"></div>
+  <button class="btn d" id="clr">Limpar visitas</button>
+  <div class="info">Toque numa construção para marcá-la como visitada. Toque e segure no mapa (no computador, botão direito) para marcar um ponto.</div>
+</div>
+
+<style>
+#grp h3{margin:16px 0 4px;font-size:15px;color:var(--acc)}
+#grp label{display:block;font:500 14px Barlow,sans-serif;color:#d6dbe4;margin:10px 0 5px}
+#grp input[type=text]{width:100%;font:16px Barlow,sans-serif;color:var(--ink);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:6px;padding:10px 12px;min-height:44px;margin-bottom:4px}
+#grp .btn{margin-top:10px}
+#grp .info{font-size:14px;color:var(--mut);margin:6px 0}
+#grp .chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-weight:500;min-height:44px;color:var(--ink);font-size:15px}
+#grp .chk input{width:22px;height:22px;accent-color:var(--acc)}
+#grp .err{color:#ff9db8;font-size:14px;margin-top:8px;display:none}
+#grp .gname{font-size:20px;margin-bottom:8px}
+#grp .code{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.06);border-radius:8px;padding:12px 14px}
+#grp .code span{color:var(--mut);font-size:14px}
+#grp .code b{font:600 24px Oswald,sans-serif;letter-spacing:.12em;color:#fff}
+.memrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:8px 4px;border-radius:6px}
+.memrow b{display:block;font-weight:600}
+.memrow small{display:block;color:var(--mut);font-size:13px}
+.mb{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:600 16px Oswald,sans-serif;color:#111;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);flex:none}
+.mem{display:flex;flex-direction:column;align-items:center;gap:2px;padding:0;cursor:pointer}
+.mem .mn{background:rgba(24,31,45,.92);color:#fff;font:600 12px Barlow,sans-serif;padding:1px 7px;border-radius:9px;white-space:nowrap}
+.mem.stale{opacity:.55}
+</style>
+<div id="grp" class="pane sheet" role="dialog" aria-label="Grupo">
+  <button class="x" id="grpx" aria-label="Fechar"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <h2 class="h">Grupo</h2>
+  <div id="grpbody"></div>
+</div>
+
+<style>
+@media(min-width:760px){#grp{right:auto;width:380px}}
+#list .tabs{display:flex;gap:6px;margin:4px 0 10px}
+#list .tabs button{flex:1;min-height:40px;border-radius:6px;background:rgba(255,255,255,.07);font-weight:600}
+#list .tabs button[aria-selected=true]{background:rgba(232,69,143,.22);color:#ffd0e4}
+#list .grp{font-size:14px;color:var(--mut);margin:12px 0 4px}
+#list .tk{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:8px 6px;border-radius:6px}
+#list .tk:hover{background:rgba(255,255,255,.06)}
+#list .tk img{width:32px;flex:none}
+#list .tk b{display:block;font-weight:600;line-height:1.25}
+#list .tk small{display:block;color:var(--mut);font-size:13px}
+#list .empty{color:var(--mut);padding:16px 0}
+</style>
+<div id="list" class="pane sheet side" role="dialog" aria-label="Missões e tarefas">
+  <button class="x" id="listx" aria-label="Fechar"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <h2 class="h">Missões e tarefas</h2>
+  <div class="tabs" role="tablist"><button role="tab" data-t="open" aria-selected="true">Ativas</button><button role="tab" data-t="done" aria-selected="false">Concluídas</button></div>
+  <div id="listbody"></div>
+  <button class="btn p" id="listadd" style="width:100%;margin-top:10px">Nova tarefa</button>
+</div>
+
+<style>
+#form label{display:block;font:500 14px Barlow,sans-serif;color:#d6dbe4;margin:12px 0 5px}
+#form input[type=text],#form textarea,#form select,#form input[type=date],#form input[type=time]{width:100%;font:16px Barlow,sans-serif;color:var(--ink);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:6px;padding:10px 12px;min-height:44px}
+#form textarea{min-height:76px;resize:vertical}
+#form select option{background:#1b2230}
+#form .types{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+#form .types button{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:rgba(255,255,255,.06);text-align:left;font-weight:600;font-size:14px;min-height:46px;border:2px solid transparent}
+#form .types button img{width:26px;flex:none}
+#form .types button[aria-pressed=true]{border-color:var(--acc);background:rgba(232,69,143,.14)}
+#form .glyphs{display:flex;flex-wrap:wrap;gap:6px}
+#form .glyphs button{width:50px;height:54px;border-radius:6px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:2px solid transparent}
+#form .glyphs button img{width:32px}
+#form .glyphs button[aria-pressed=true]{border-color:var(--acc)}
+#form .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+#form .loc{background:rgba(255,255,255,.06);border-radius:6px;padding:10px 12px;font-size:15px}
+#form .loc small{display:block;color:var(--mut)}
+#form .row3{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+#form .row3 .btn{flex:1 1 140px}
+#form .chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-weight:500;min-height:44px}
+#form .chk input{width:22px;height:22px;accent-color:var(--acc)}
+#form .err{color:#ff9db8;font-size:14px;margin-top:6px;display:none}
+#form .chips{display:flex;flex-wrap:wrap;gap:6px}
+#form .chips button{display:flex;align-items:center;gap:8px;min-height:42px;padding:6px 12px;border-radius:21px;background:rgba(255,255,255,.07);border:2px solid transparent;font-weight:600}
+#form .chips button i{width:14px;height:14px;border-radius:50%;display:inline-block}
+#form .chips button[aria-pressed=true]{border-color:var(--acc);background:rgba(232,69,143,.16)}
+#form .foot{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+#form .foot .btn{flex:1 1 110px}
+</style>
+<form id="form" class="pane sheet side" novalidate aria-label="Tarefa">
+  <button type="button" class="x" id="formx" aria-label="Fechar"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <h2 class="h" id="ftitle">Nova tarefa</h2>
+  <label>Tipo</label>
+  <div class="types" id="ftypes"></div>
+  <label for="fname">Título</label>
+  <input type="text" id="fname" maxlength="80" placeholder="Ex.: Buscar documentos no cartório">
+  <div class="err" id="fnameerr">Dê um título para a tarefa.</div>
+  <div id="fglyphwrap"><label>Ícone</label><div class="glyphs" id="fglyphs"></div></div>
+  <label for="fdesc">Descrição</label>
+  <textarea id="fdesc" maxlength="600" placeholder="Detalhes, o que levar, com quem falar…"></textarea>
+  <div id="fforwrap"><label>Para quem</label><div class="chips" id="ffor"></div></div>
+  <div id="fwhowrap">
+    <div class="two">
+      <div><label for="fwho" id="fwholbl">Quem deve fazer</label><input type="text" id="fwho" list="people" maxlength="40" placeholder="Nome"></div>
+      <div id="fletterwrap"><label for="fletter">Letra no ícone</label><input type="text" id="fletter" maxlength="2" placeholder="A"></div>
+    </div>
+    <datalist id="people"></datalist>
+  </div>
+  <label>Local</label>
+  <div class="loc" id="floc">Nenhum local escolhido</div>
+  <div class="row3"><button type="button" class="btn" id="fpick">Escolher no mapa</button><button type="button" class="btn" id="fme">Minha localização</button></div>
+  <div class="err" id="flocerr">Escolha um local no mapa.</div>
+  <div id="fduewrap">
+    <label class="chk"><input type="checkbox" id="fhasdue"> Tem prazo (mostra a ampulheta)</label>
+    <div class="two" id="fduefields"><div><label for="fdate">Dia</label><input type="date" id="fdate"></div><div><label for="ftime">Horário</label><input type="time" id="ftime"></div></div>
+  </div>
+  <div id="fsharewrap"><label class="chk"><input type="checkbox" id="fshare"> Compartilhar com o grupo</label></div>
+  <div id="fdangerwrap" style="display:none">
+    <div class="two">
+      <div><label for="fradius">Tamanho da área</label><select id="fradius"><option value="250">250 m</option><option value="500" selected>500 m</option><option value="1000">1 km</option><option value="2000">2 km</option></select></div>
+      <div><label for="fdur">Alerta vale por</label><select id="fdur"><option value="1">1 hora</option><option value="6">6 horas</option><option value="24" selected>24 horas</option><option value="72">3 dias</option><option value="168">7 dias</option><option value="0">Sem prazo</option></select></div>
+    </div>
+  </div>
+  <div class="foot"><button type="submit" class="btn p">Salvar</button><button type="button" class="btn" id="fcancel">Cancelar</button><button type="button" class="btn d" id="fdel">Excluir</button></div>
+</form>
+
+<style>
+#pickcross{position:fixed;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:3px dashed #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25);z-index:6;display:none;pointer-events:none}
+#pickcross::after{content:"";position:absolute;inset:16px;border-radius:50%;background:var(--acc)}
+#pickbar{position:fixed;z-index:7;left:calc(var(--sl) + 10px);right:calc(var(--sr) + 10px);bottom:calc(var(--sb) + 12px);max-width:440px;margin:0 auto;padding:12px 14px;display:none;border-top:3px solid var(--acc);border-radius:4px 4px 10px 10px}
+#pickbar p{margin:0 0 10px}
+#pickbar div{display:flex;gap:8px}
+#pickbar .btn{flex:1}
+.me{width:48px;height:48px;display:grid;place-items:center;pointer-events:none}
+.me svg{filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+.ret{width:44px;height:44px;border-radius:50%;border:3px dashed rgba(255,255,255,.95);box-shadow:0 0 0 1px rgba(0,0,0,.2);animation:spin 9s linear infinite}
+.ret::after{content:"";position:absolute;inset:16px;border-radius:50%;background:var(--acc)}
+@keyframes spin{to{transform:rotate(360deg)}}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 70px);z-index:30;padding:10px 16px;border-radius:8px;display:none;max-width:min(90%,420px);text-align:center;font-weight:500}
+.maplibregl-ctrl-attrib{font-size:11px}
+</style>
+<div id="pickcross"></div>
+<div id="pickbar" class="pane"><p>Arraste o mapa até o local da tarefa.</p><div><button class="btn p" id="pickok">Confirmar local</button><button class="btn" id="pickno">Cancelar</button></div></div>
+<div id="toast" class="pane" role="status"></div>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="style.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
