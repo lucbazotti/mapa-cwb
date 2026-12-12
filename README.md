@@ -9,4 +9,4 @@ Publicado automaticamente na Cloudflare a cada alteração na branch `main`.
 - `schema.sql` — tabelas do banco de dados
 - `assets/` — ícones do app em texto (convertidos em PNG por `tools/icons.mjs` na publicação)
 
-Última verificação da publicação automática: 12/12/2026.
+Publicação automática ligada em 12/12/2026.
