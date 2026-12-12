@@ -192,7 +192,7 @@ async function geocode(env, q, city, uf, budget) {
   return res;
 }
 const Q = '(assalto OR roubo OR furto OR tiroteio OR baleado OR homicídio OR "perseguição policial" OR tráfico OR suspeito OR esfaqueado OR arrastão)';
-const FEEDS = ['https://www.bandab.com.br/feed/', 'https://www.tribunapr.com.br/feed/', 'https://www.bemparana.com.br/feed/', 'https://g1.globo.com/rss/g1/pr/parana/', 'https://g1.globo.com/rss/g1/sc/santa-catarina/', 'https://ndmais.com.br/feed/'];
+const FEEDS = ['https://www.bandab.com.br/seguranca/feed/', 'https://www.tribunapr.com.br/noticias/seguranca/feed/', 'https://www.bandab.com.br/feed/', 'https://www.tribunapr.com.br/feed/', 'https://www.bemparana.com.br/feed/', 'https://g1.globo.com/rss/g1/pr/parana/', 'https://g1.globo.com/rss/g1/sc/santa-catarina/', 'https://ndmais.com.br/feed/'];
 const UA = { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', 'accept': 'application/rss+xml, application/xml, text/xml, */*', 'accept-language': 'pt-BR,pt;q=0.9' };
 async function getXml(url, simple) {
   const r = await fetch(url, { headers: simple ? { 'user-agent': 'Mozilla/5.0 MapaCWB' } : UA, redirect: 'follow' });
@@ -217,7 +217,8 @@ export async function scanNews(env, opts = {}) {
   const rr = +((await env.DB.prepare("SELECT v FROM meta WHERE k = 'rr'").first()) || { v: 0 }).v || 0;
   await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('rr', ?)").bind(String(rr + 1)).run();
   const others = CITIES.slice(1), oc = others[rr % others.length];
-  const jobs = opts.jobs || [['gnews', 'Curitiba', 'PR'], ['feed', FEEDS[(2 * rr) % FEEDS.length], null], ['feed', FEEDS[(2 * rr + 1) % FEEDS.length], null], ['gnews', oc[0], oc[1]]];
+  const g = rr % 3 === 0 ? [['gnews', rr % 6 === 0 ? 'Curitiba' : oc[0], rr % 6 === 0 ? 'PR' : oc[1]]] : [];
+  const jobs = opts.jobs || g.concat([['feed', FEEDS[(2 * rr) % FEEDS.length], null], ['feed', FEEDS[(2 * rr + 1) % FEEDS.length], null]]);
   const budget = { n: 6, wait: false };
   for (const [kind, target, uf0] of jobs) {
     let items = [], made = 0, fresh = 0;
