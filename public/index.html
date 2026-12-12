@@ -371,16 +371,20 @@ html.night #sbox,html.night .pane{background:rgba(16,19,27,.94)}
 </form>
 
 <style>
-#pickcross{position:fixed;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:3px dashed #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25);z-index:6;display:none;pointer-events:none}
-#pickcross::after{content:"";position:absolute;inset:16px;border-radius:50%;background:var(--acc)}
 #pickbar{position:fixed;z-index:7;left:calc(var(--sl) + 10px);right:calc(var(--sr) + 10px);bottom:calc(var(--sb) + 12px);max-width:440px;margin:0 auto;padding:12px 14px;display:none;border-top:3px solid var(--acc);border-radius:4px 4px 10px 10px}
 #pickbar p{margin:0 0 10px}
 #pickbar div{display:flex;gap:8px}
 #pickbar .btn{flex:1}
+#pickcross{position:fixed;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;z-index:6;display:none;pointer-events:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+#pickcross svg{display:block}
+#pickcross::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px #fff}
+html:not(.picking) #pickcross,html:not(.picking) #pickbar{display:none!important}
+.sel{pointer-events:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65))}
+.sel .rg,.sel .rg svg{display:block;width:100%;height:100%}
+.sel i{display:none}
+.sel.dot i{display:block;position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px #fff}
 .me{width:48px;height:48px;display:grid;place-items:center;pointer-events:none}
 .me svg{filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
-.ret{width:44px;height:44px;border-radius:50%;border:3px dashed rgba(255,255,255,.95);box-shadow:0 0 0 1px rgba(0,0,0,.2);animation:spin 9s linear infinite}
-.ret::after{content:"";position:absolute;inset:16px;border-radius:50%;background:var(--acc)}
 @keyframes spin{to{transform:rotate(360deg)}}
 #toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 70px);z-index:30;padding:10px 16px;border-radius:8px;display:none;max-width:min(90%,420px);text-align:center;font-weight:500}
 .maplibregl-ctrl-attrib{font-size:11px}

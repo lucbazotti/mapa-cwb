@@ -294,7 +294,7 @@ function showOvPoi(f) {
   var raw = String(p.taxonomy || p.categories || ''), m = /"primary"\s*:\s*"([^"]+)"/.exec(raw), prim = m ? m[1] : (p.basic_category || '');
   var name = p['@name'] || 'Estabelecimento';
   var key = ovKey(raw.slice(0, raw.indexOf('altern') > -1 ? raw.indexOf('altern') : raw.length) || prim);
-  showCard({ icon: POI_ICONS[key] || POI_ICONS.shop, title: name, sub: prim ? prim.replace(/_/g, ' ') : 'Estabelecimento',
+  showCard({ sel: { c: ll, pin: true }, icon: POI_ICONS[key] || POI_ICONS.shop, title: name, sub: prim ? prim.replace(/_/g, ' ') : 'Estabelecimento',
     color: key === 'cloth' ? '#ee4f9b' : key.indexOf('fun') === 0 ? '#a98bf0' : '#cfd6e2', avBg: key === 'cloth' ? '#ee4f9b' : key.indexOf('fun') === 0 ? '#8a4fd8' : '#e9edf3',
     rows: distRow(ll).concat(ovAddr(p) ? [['Endereço', ovAddr(p)]] : []).concat(ovPhone(p) ? [['Telefone', ovPhone(p)]] : []),
     actions: [{ label: 'Iniciar trajeto', primary: true, fn: function () { routeTo(ll, name); } }, createHere(ll, name)] });
@@ -458,7 +458,7 @@ function renderParks() {
 }
 function showPark(i) {
   var p = PARKS[i];
-  showCard({ icon: 'ic|8a4fd8|ffffff|tree|0', title: p.n, sub: 'Parque' + (p.a >= 10000 ? ' · ' + (p.a / 10000).toFixed(p.a >= 100000 ? 0 : 1).replace('.', ',') + ' ha' : ''), color: '#a98bf0', avBg: '#8a4fd8',
+  showCard({ sel: { c: p.c, pin: true }, icon: 'ic|8a4fd8|ffffff|tree|0', title: p.n, sub: 'Parque' + (p.a >= 10000 ? ' · ' + (p.a / 10000).toFixed(p.a >= 100000 ? 0 : 1).replace('.', ',') + ' ha' : ''), color: '#a98bf0', avBg: '#8a4fd8',
     rows: distRow(p.c), actions: [{ label: 'Iniciar trajeto', fn: function () { routeTo(p.c, p.n); } }, createHere(p.c, p.n)] });
 }
 function renderTour() {
@@ -468,7 +468,7 @@ function renderTour() {
 }
 function renderTasks() {
   var open = tasks.filter(function (t) { return !t.done; });
-  var rank = { main: 1, side: 2, act: 3, place: 4 };
+  var rank = { main: 4, side: 3, act: 2, place: 1 };
   if (map && map.getSource('tasks')) {
     map.getSource('tasks').setData({ type: 'FeatureCollection', features: open.filter(function (t) { return t.type !== 'danger'; }).map(function (t) {
       return { type: 'Feature', properties: { id: t.id, icon: taskIcon(t), title: t.title, exp: isExpired(t) ? 1 : 0, sort: rank[t.type] || 5 }, geometry: { type: 'Point', coordinates: t.c } };
@@ -492,6 +492,8 @@ function renderQuick(places) {
 /* ---------- painéis ---------- */
 var openSheet = null;
 function show(id) {
+  if (id !== 'card') clearSel();
+  if (picking() && id) cancelPickQuiet();
   ['card', 'list', 'form', 'leg', 'grp'].forEach(function (k) { if (k !== id && $(k).parentNode.id !== 'pbody') $(k).style.display = 'none'; });
   if (id && window.innerWidth < 760 && panelOpen()) closePanel();
   if (id) $(id).style.display = 'block';
@@ -540,6 +542,7 @@ function showCard(o) {
   var el = $('card'); el.className = 'pane sheet side ' + (o.variant === 'danger' ? 'danger' : 'mission');
   el.style.setProperty('--mc', o.color || '#e8458f'); el.innerHTML = html;
   show('card');
+  if (o.sel) setSel(o.sel.c, o.sel.pin); else clearSel();
   el.querySelector('.cx').onclick = hideCard;
   var gb = el.querySelector('.gps'); if (gb) gb.onclick = function () { gps.fn(gb); };
   [].forEach.call(el.querySelectorAll('[data-a]'), function (b) { b.onclick = function () { o.actions[+b.dataset.a].fn(b); }; });
@@ -565,7 +568,7 @@ function showPoi(f) {
   var name = p['name:pt'] || p.name || CAT_NAME[cat];
   var k = name + '@' + ll[0].toFixed(5) + ',' + ll[1].toFixed(5);
   var v = !!poiVisited[k];
-  showCard({
+  showCard({ sel: { c: ll, pin: true },
     icon: POI_ICONS[cat], title: name, sub: SUB[p.subclass] || CAT_NAME[cat],
     color: cat === 'cloth' ? '#ee4f9b' : cat.indexOf('fun') === 0 ? '#a98bf0' : '#cfd6e2', avBg: cat === 'cloth' ? '#ee4f9b' : cat.indexOf('fun') === 0 ? '#8a4fd8' : '#e9edf3',
     rows: distRow(ll).concat([['Situação', v ? 'Visitado' : 'Não visitado', v ? 'okc' : '']]),
@@ -581,12 +584,12 @@ function showPoi(f) {
 }
 function showTour(i) {
   var l = LANDMARKS[i];
-  showCard({ icon: 'ic|' + TOUR + '|' + l.g + '|0', title: l.n, sub: 'Ponto turístico', color: '#f2c230', avBg: '#f2c230', desc: l.d, rows: distRow(l.c),
+  showCard({ sel: { c: l.c, pin: true }, icon: 'ic|' + TOUR + '|' + l.g + '|0', title: l.n, sub: 'Ponto turístico', color: '#f2c230', avBg: '#f2c230', desc: l.d, rows: distRow(l.c),
     actions: [{ label: 'Iniciar trajeto', primary: true, fn: function () { routeTo(l.c, l.n); } }, createHere(l.c, l.n)] });
 }
 function showBld(f, ll) {
   var k = f.properties.k || keyOf(f.geometry), v = isVisited(k), c = [ll.lng, ll.lat];
-  showCard({
+  showCard({ sel: { c: c, pin: false },
     title: 'Construção', sub: v ? 'Você já esteve aqui' : 'Ainda não visitada', icon: 'ic|' + (v ? '7385af' : 'a9b9d6') + '|ffffff|house|0', color: v ? '#8fa2d0' : '#a9b9d6', avBg: v ? '#7385af' : '#a9b9d6',
     rows: distRow(c).concat([['Situação', v ? 'Visitada' : 'Não visitada', v ? 'okc' : '']]),
     actions: [
@@ -599,18 +602,40 @@ function showBld(f, ll) {
     ]
   });
 }
+/* anel de seleção (mesmo desenho do cursor do jogador: circunferência com 4 aberturas) */
+var selMarker = null, selPin = false, selKeep = false;
+function ringSVG(d) {
+  var r = d / 2 - 3, c = 2 * Math.PI * r, seg = c / 4;
+  return '<svg width="' + d + '" height="' + d + '" viewBox="0 0 ' + d + ' ' + d + '"><circle cx="' + d / 2 + '" cy="' + d / 2 + '" r="' + r + '" fill="none" stroke="#fff" stroke-width="3.2" stroke-dasharray="' + (seg * 0.76).toFixed(2) + ' ' + (seg * 0.24).toFixed(2) + '" transform="rotate(-72 ' + d / 2 + ' ' + d / 2 + ')"/></svg>';
+}
+function pinScale() { var z = map.getZoom(); return Math.max(0.72, Math.min(1.08, 0.72 + (z - 14) * 0.1)); }
+function selFit() {
+  if (!selMarker) return;
+  var el = selMarker.getElement(), s = selPin ? pinScale() : 1, d = Math.round((selPin ? 62 : 50) * s);
+  if (el._d !== d) { el._d = d; el.style.width = el.style.height = d + 'px'; el.querySelector('.rg').innerHTML = ringSVG(d); }
+  selMarker.setOffset(selPin ? [0, -Math.round(25 * s)] : [0, 0]);
+}
+function setSel(c, pin, keep) {
+  if (!selMarker) {
+    var el = document.createElement('div'); el.className = 'sel'; el.innerHTML = '<span class="rg"></span><i></i>';
+    selMarker = new maplibregl.Marker({ element: el, anchor: 'center' });
+    map.on('zoom', selFit);
+  }
+  selPin = !!pin; selKeep = !!keep;
+  selMarker.getElement().classList.toggle('dot', !pin);
+  selMarker.getElement()._d = 0; selMarker.setLngLat(c).addTo(map); selFit();
+}
+function clearSel(force) { if (selMarker && (force || !selKeep)) { selMarker.remove(); selKeep = false; } }
 function setWaypoint(ll, title, sub) {
   var c = Array.isArray(ll) ? ll : [ll.lng, ll.lat];
-  if (!wpMarker) { var el = document.createElement('div'); el.className = 'ret'; wpMarker = new maplibregl.Marker({ element: el }); }
-  wpMarker.setLngLat(c).addTo(map);
-  showCard({
+  showCard({ sel: { c: c, pin: false },
     icon: 'ic|e8458f|ffffff|star|0', color: '#e8458f', avBg: '#e8458f',
     title: title || 'Ponto marcado', sub: sub || (c[1].toFixed(5).replace('.', ',') + '  ' + c[0].toFixed(5).replace('.', ',')),
     rows: distRow(c),
     actions: [
       { label: 'Iniciar trajeto', primary: true, fn: function () { routeTo(c, title || 'Ponto marcado'); } },
-      { label: 'Criar tarefa aqui', primary: true, fn: function () { wpMarker.remove(); openForm(null, { c: c, addr: title ? title + (sub ? ', ' + sub : '') : '' }); } },
-      { label: 'Remover ponto', fn: function () { wpMarker.remove(); hideCard(); } }
+      { label: 'Criar tarefa aqui', primary: true, fn: function () { openForm(null, { c: c, addr: title ? title + (sub ? ', ' + sub : '') : '' }); } },
+      { label: 'Remover ponto', fn: function () { hideCard(); } }
     ]
   });
 }
@@ -640,7 +665,7 @@ function showTask(id) {
   acts.push({ label: 'Editar', fn: function () { openForm(t); } });
   var TC = { main: ['#ee4f9b', '#ee4f9b'], side: ['#ee4f9b', '#141518'], act: ['#a98bf0', '#8a4fd8'], place: ['#2bbfae', '#2bbfae'] }[t.type] || ['#e8458f', '#e8458f'];
   var ph = taskPhoto(t);
-  showCard({ icon: taskIcon(t), photo: ph, title: t.title, sub: T.label + (t.who ? ' · ' + t.who : ''), color: TC[0], avBg: TC[1],
+  showCard({ sel: t.c ? { c: t.c, pin: true } : null, icon: taskIcon(t), photo: ph, title: t.title, sub: T.label + (t.who ? ' · ' + t.who : ''), color: TC[0], avBg: TC[1],
     desc: t.desc || defaultDesc(t), rows: rows, actions: acts });
 }
 
@@ -803,12 +828,17 @@ function delTask() {
 }
 /* escolher local arrastando o mapa */
 function startPick() {
-  readForm(); show(null);
+  readForm(); show(null); $('res').style.display = 'none';
+  document.documentElement.classList.add('picking');
   if (F.c) map.jumpTo({ center: F.c, zoom: Math.max(map.getZoom(), 15.5) });
   $('pickcross').style.display = 'block'; $('pickbar').style.display = 'block'; $('pills').style.display = 'none';
 }
-function endPick(okp) {
+function cancelPickQuiet() {
+  document.documentElement.classList.remove('picking');
   $('pickcross').style.display = 'none'; $('pickbar').style.display = 'none'; $('pills').style.display = '';
+}
+function endPick(okp) {
+  cancelPickQuiet();
   if (okp) { var m = map.getCenter(); F.c = [m.lng, m.lat]; F.addr = ''; reverse(F.c); }
   show('form'); drawForm();
 }
@@ -856,14 +886,14 @@ function routeTo(dest, label, from, reroute) {
       map.getSource('route').setData({ type: 'Feature', properties: {}, geometry: rt.geometry });
       $('rinfo').textContent = (label ? label + ' · ' : '') + fmtDist(rt.distance) + ' · ' + fmtTime(rt.duration);
       activeRoute = { label: label, dist: rt.distance, time: rt.duration }; if (panelOpen() && ptab === 'rota') renderPanel();
-      if (wpMarker && !reroute) { try { wpMarker.setLngLat(dest); } catch (e) {} }
+      if (!reroute) setSel(dest, !!(cardCtx && cardCtx.sel && cardCtx.sel.pin && cardCtx.sel.c[0] === dest[0] && cardCtx.sel.c[1] === dest[1]), true);
       startNav(rt, dest, label, !from && !!me);
       if (!reroute) say('Trajeto iniciado' + (label ? ' até ' + label : ''));
     })
     .catch(function () { $('rbar').style.display = 'none'; if (!reroute) toast('Não foi possível calcular a rota agora'); });
 }
 var activeRoute = null;
-function clearRoute() { if (NAV) { var n = NAV; NAV = null; document.documentElement.classList.remove('navmode'); try { map.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } }); } catch (e) {} } map.getSource('route').setData({ type: 'FeatureCollection', features: [] }); $('rbar').style.display = 'none'; activeRoute = null; if (panelOpen() && ptab === 'rota') renderPanel(); }
+function clearRoute() { if (NAV) { var n = NAV; NAV = null; document.documentElement.classList.remove('navmode'); try { map.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } }); } catch (e) {} } map.getSource('route').setData({ type: 'FeatureCollection', features: [] }); $('rbar').style.display = 'none'; activeRoute = null; clearSel(true); if (panelOpen() && ptab === 'rota') renderPanel(); }
 
 /* ---------- dia e noite ---------- */
 var themeMode = store.get('cwb.theme', 'auto'), themeNow = 'dia';
@@ -1325,6 +1355,7 @@ function bindUI() {
   $('fglyphs').addEventListener('click', function (e) { var b = e.target.closest('[data-g]'); if (!b) return; F.glyph = b.dataset.g; drawForm(); });
   $('fhasdue').onchange = function () { $('fduefields').style.display = this.checked ? '' : 'none'; lift(); };
   $('fpick').onclick = startPick;
+  $('pickcross').innerHTML = ringSVG(52);
   var faT = null;
   $('faddr').addEventListener('input', function () {
     var v = this.value; clearTimeout(faT);
@@ -1370,6 +1401,7 @@ var TABS = [['rota', 'Rota'], ['missoes', 'Missões'], ['locais', 'Exploração'
 var ptab = store.get('cwb.ptab', 'missoes'), routeFrom = null, routeTo2 = null;
 function panelOpen() { var p = $('panel'); return !!(p && p.classList.contains('open')); }
 function openPanel(tab) {
+  if (picking()) cancelPickQuiet();
   if (tab) ptab = tab; store.set('cwb.ptab', ptab);
   if (window.innerWidth < 760) show(null);
   $('panel').classList.add('open'); $('menubtn').setAttribute('aria-expanded', 'true'); renderPanel();

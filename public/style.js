@@ -225,16 +225,16 @@ function buildStyle(C) {
         layout: { 'icon-image': ['get', 'icon'], 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 10.5, 0.7, 15, 1.05],
           'text-field': ['step', ['zoom'], '', 14, ['get', 'n']], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9 },
         paint: { 'text-color': '#fff4c8', 'text-halo-color': 'rgba(26,34,50,0.9)', 'text-halo-width': 1.6 } },
-      { id: 'tasks', type: 'symbol', source: 'tasks',
-        layout: { 'icon-image': ['get', 'icon'], 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'symbol-sort-key': ['get', 'sort'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.8, 15, 1.1],
-          'text-field': ['step', ['zoom'], '', 15.5, ['get', 'title']], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9 },
-        paint: { 'icon-opacity': ['case', ['==', ['get', 'exp'], 1], 0.55, 1], 'text-color': '#ffffff', 'text-halo-color': 'rgba(26,34,50,0.9)', 'text-halo-width': 1.6 } },
       { id: 'hood', type: 'symbol', source: 'om', 'source-layer': 'place', minzoom: 11.5, maxzoom: 16.5, filter: cls(['suburb', 'neighbourhood', 'quarter']),
         layout: { 'text-field': ['upcase', nm], 'text-font': ['Noto Sans Bold'], 'text-size': z(11.5, 11, 14, 15, 16, 19), 'text-letter-spacing': 0.04, 'text-max-width': 8 },
         paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(26,34,50,0.85)', 'text-halo-width': 1.8, 'text-halo-blur': 0.6 } },
       { id: 'city', type: 'symbol', source: 'om', 'source-layer': 'place', maxzoom: 12.5, filter: cls(['city', 'town']),
         layout: { 'text-field': ['upcase', nm], 'text-font': ['Noto Sans Regular'], 'text-size': z(9, 16, 12, 30), 'text-letter-spacing': 0.35 },
-        paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(26,34,50,0.45)', 'text-halo-width': 1.2, 'text-halo-blur': 1.2 } }
+        paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(26,34,50,0.45)', 'text-halo-width': 1.2, 'text-halo-blur': 1.2 } },
+      { id: 'tasks', type: 'symbol', source: 'tasks',
+        layout: { 'icon-image': ['get', 'icon'], 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': false, 'symbol-z-order': 'source', 'symbol-sort-key': ['get', 'sort'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0.85, 10, 0.92, 15, 1.12],
+          'text-field': ['step', ['zoom'], '', 15.5, ['get', 'title']], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9, 'text-allow-overlap': false },
+        paint: { 'icon-opacity': ['case', ['==', ['get', 'exp'], 1], 0.55, 1], 'text-color': '#ffffff', 'text-halo-color': 'rgba(26,34,50,0.9)', 'text-halo-width': 1.6 } }
     ])
   };
 }
