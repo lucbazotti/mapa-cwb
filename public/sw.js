@@ -1,6 +1,6 @@
 /* Guarda o app e os trechos do mapa já vistos, para abrir mais rápido e funcionar com pouca internet */
-var V = 'cwb-app-v13', TILES = 'cwb-tiles-v1', LIB = 'cwb-lib-v1';
-var SHELL = ['./', './index.html', './style.js', './app.js', './manifest.webmanifest', './region.json', './zones.json', './parks.json', './bairros.json', './icons/icon-192.png', './icons/icon-512.png'];
+var V = 'cwb-app-v14', TILES = 'cwb-tiles-v1', LIB = 'cwb-lib-v1';
+var SHELL = ['./', './index.html', './style.js', './app.js', './manifest.webmanifest', './region.json', './zones.json', './parks.json', './bairros.json', './icons/icon-192.png', './icons/icon-512.png', './icons/logo.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(V).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

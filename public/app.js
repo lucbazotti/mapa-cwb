@@ -1123,11 +1123,12 @@ function navUpdate(first) {
   if (NAV.live && me) {
     if (remain < 30) return endNav('Você chegou' + (NAV.label ? ' a ' + NAV.label : ''));
     if (pr.d > 60) { offCount++; if (offCount >= 2 && Date.now() - lastReroute > 15000) { lastReroute = Date.now(); offCount = 0; toast('Recalculando a rota…'); say('Recalculando'); routeTo(NAV.dest, NAV.label, null, true); return; } } else offCount = 0;
-    if (navFollow) {
+    rotTo = bearingAt(pr.i); camTo = rotTo;
+    if (navFollow && (first || Math.abs(map.getPitch() - 50) > 2)) {
       var h = map.getContainer().clientHeight;
-      map.easeTo({ center: me, bearing: bearingAt(pr.i), pitch: 50, zoom: Math.max(16.5, Math.min(18, map.getZoom())), padding: { top: h * 0.38, bottom: 90, left: 0, right: 0 }, duration: first ? 1200 : 900 });
-      if (meMarker) meMarker.setRotation(bearingAt(pr.i));
+      map.easeTo({ center: disp || me, bearing: camTo, pitch: 50, zoom: Math.max(16.5, Math.min(18, map.getZoom())), padding: { top: h * 0.38, bottom: 90, left: 0, right: 0 }, duration: 1200 });
     }
+    kickMe();
   } else if (first) {
     var bb = new maplibregl.LngLatBounds(); NAV.coords.forEach(function (c) { bb.extend(c); });
     map.fitBounds(bb, { padding: { top: 200, bottom: 160, left: 40, right: 40 }, maxZoom: 16 });
@@ -1163,7 +1164,37 @@ function filterFix(p) {
 }
 function showAcc() {
   if (!map || !map.getSource('acc') || !me) return;
-  map.getSource('acc').setData({ type: 'Feature', properties: { r: Math.round(fix ? fix.acc : rawAcc) }, geometry: { type: 'Point', coordinates: me } });
+  map.getSource('acc').setData({ type: 'Feature', properties: { r: Math.round(fix ? fix.acc : rawAcc) }, geometry: { type: 'Point', coordinates: disp || me } });
+}
+/* movimento suave: o cursor desliza da posição mostrada até a nova leitura no tempo entre duas leituras */
+var disp = null, dispFrom = null, dispTo = null, dispT0 = 0, dispDur = 1000, lastFixT = 0, rotTo = null, rotDisp = null, camTo = null, animOn = false, animN = 0;
+function moveMe(c) {
+  var now = performance.now(), gap = lastFixT ? Math.min(3000, Math.max(500, now - lastFixT)) : 800; lastFixT = now;
+  if (!disp || dist(disp, c) > 400) { disp = c.slice(); dispFrom = c.slice(); }
+  else dispFrom = disp.slice();
+  dispTo = c.slice(); dispT0 = now; dispDur = gap * 1.1;
+  if (meMarker) meMarker.setLngLat(disp);
+  kickMe();
+}
+function kickMe() { if (!animOn && meMarker) { animOn = true; requestAnimationFrame(animMe); } }
+function angStep(from, to, k) { if (from == null) return to; var d = ((to - from + 540) % 360) - 180; return Math.abs(d) < 0.3 ? to : (from + d * k + 360) % 360; }
+function animMe(now) {
+  if (!meMarker) { animOn = false; return; }
+  var busy = false;
+  if (dispTo) {
+    var t = Math.min(1, (now - dispT0) / dispDur);
+    disp = [dispFrom[0] + (dispTo[0] - dispFrom[0]) * t, dispFrom[1] + (dispTo[1] - dispFrom[1]) * t];
+    meMarker.setLngLat(disp); if (t < 1) busy = true; else { disp = dispTo.slice(); dispTo = null; }
+    if (++animN % 5 === 0 || !busy) showAcc();
+  }
+  if (rotTo != null && rotDisp !== rotTo) { rotDisp = angStep(rotDisp, rotTo, 0.12); meMarker.setRotation(rotDisp); if (rotDisp !== rotTo) busy = true; }
+  if (disp && !map.isEasing() && !picking()) {
+    if (NAV && NAV.live && navFollow) {
+      var b = map.getBearing(), nb = camTo == null ? b : angStep(b, camTo, 0.08);
+      map.jumpTo({ center: disp, bearing: nb }); if (camTo != null && nb !== camTo) busy = true;
+    } else if (follow && !NAV) map.setCenter(disp);
+  }
+  if (busy) requestAnimationFrame(animMe); else animOn = false;
 }
 function heading() {
   if (lastCourse != null) return lastCourse;
@@ -1177,7 +1208,7 @@ function startCompass() {
     var so = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
     h = (h + so + 360) % 360;
     compassHd = compassHd == null ? h : (compassHd + ((((h - compassHd) % 360) + 540) % 360 - 180) * 0.25 + 360) % 360;
-    if (meMarker && !(NAV && NAV.live) && lastCourse == null) meMarker.setRotation(compassHd);
+    if (meMarker && !(NAV && NAV.live) && lastCourse == null) { rotTo = compassHd; kickMe(); }
   };
   var go = function () { compassOn = true; window.addEventListener('ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation', on, true); };
   try {
@@ -1201,18 +1232,15 @@ function onPos(p) {
   else if ((p.coords.speed || 0) < 0.6) lastCourse = null;
   if (NAV && NAV.live) { var sn = projectOnRoute(me); if (sn.d < 25) { var cs = NAV.coords[sn.i], ce = NAV.coords[Math.min(sn.i + 1, NAV.coords.length - 1)], seg = NAV.cum[sn.i + 1] - NAV.cum[sn.i] || 1, t = (sn.along - NAV.cum[sn.i]) / seg; me = [cs[0] + (ce[0] - cs[0]) * t, cs[1] + (ce[1] - cs[1]) * t]; } }
   if (!meMarker) meMarker = new maplibregl.Marker({ element: meEl(), rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat(me).addTo(map);
-  meMarker.setLngLat(me);
-  var hd = heading(); if (hd != null && !(NAV && NAV.live)) meMarker.setRotation(hd);
-  showAcc();
+  var hd = heading(); if (hd != null && !(NAV && NAV.live)) rotTo = hd;
+  moveMe(me);
   if (rawAcc > 80 && !weakWarned) { weakWarned = true; toast('Sinal de GPS fraco (margem de ' + fmtDist(rawAcc) + '). Ative o GPS do aparelho em alta precisão e fique ao ar livre.'); }
   if (rawAcc < 30) weakWarned = false;
 
   if (pendingFly) {
     pendingFly = false;
-    if (quietStart) { quietStart = false; } else
-    follow = true; $('loc').classList.add('on'); map.flyTo({ center: me, zoom: 16.5 });
+    if (quietStart) { quietStart = false; } else { follow = true; $('loc').classList.add('on'); disp = me.slice(); dispTo = null; map.flyTo({ center: me, zoom: 16.5 }); }
   } else if (NAV) navUpdate();
-  else if (follow && !picking()) map.easeTo({ center: me, duration: 700 });
   if (routeDest) routeTo(routeDest.c, routeDest.l);
   autoMark(p.coords.accuracy);
   if (rawAcc <= 45) { expMark(me); checkCollect(); }
