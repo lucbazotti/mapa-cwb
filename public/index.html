@@ -102,6 +102,40 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #res u{text-decoration:none;color:#ffd0e4}
 </style>
 <nav id="quick" aria-label="Meus lugares"></nav>
+<style>
+.navui{display:none}
+html.navmode .navui{display:flex}
+html.navmode #top,html.navmode #pills,html.navmode #quick,html.navmode #side #add,html.navmode #side #zin,html.navmode #side #zout,html.navmode #side #north,html.navmode #rbar{display:none!important}
+html.navmode #side{bottom:calc(var(--sb) + 118px)!important}
+#navtop{position:fixed;z-index:8;top:calc(var(--st) + 10px);left:calc(var(--sl) + 10px);right:calc(var(--sr) + 10px);max-width:520px;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#navtop .nvman{display:flex;align-items:center;gap:14px;padding:14px 16px;background:#1d2232;border-left:5px solid var(--acc)}
+#navicon{width:58px;height:58px;flex:none;display:grid;place-items:center;border-radius:8px;background:var(--acc)}
+#navicon svg{width:44px;height:44px}
+#navdist{font:600 34px/1 Oswald,sans-serif;color:#fff}
+#navtext{font:500 16px Barlow,sans-serif;color:#d6dbe4;margin-top:2px}
+#navstreet{font:700 20px/1.2 Barlow,sans-serif;color:#fff}
+#navthen{align-items:center;gap:8px;padding:8px 16px;background:#151a27;color:#c9d0dc;font:500 15px Barlow,sans-serif}
+#navthen .ni{display:inline-grid;width:24px;height:24px;vertical-align:middle;border-radius:4px;background:rgba(232,69,143,.5);place-items:center}
+#navthen .ni svg{width:18px;height:18px}
+#navbot{position:fixed;z-index:8;left:calc(var(--sl) + 10px);right:calc(var(--sr) + 10px);bottom:calc(var(--sb) + 12px);max-width:520px;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;background:#1d2232;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#navbot .nvt{flex:1;min-width:0}
+#navtime{font:600 28px/1 Oswald,sans-serif;color:#7fdc8c}
+#navinfo{font:500 15px Barlow,sans-serif;color:#c9d0dc;margin-top:3px}
+#navbot button{height:46px;min-width:46px;border-radius:23px;display:grid;place-items:center;background:rgba(255,255,255,.1);color:#fff;font:600 14px Barlow,sans-serif;padding:0 12px}
+#navbot #navend{background:#e0313b}
+#navmute[aria-pressed=false] .on,#navmute[aria-pressed=true] .off{display:none}
+html.night #sbox,html.night .pane{background:rgba(16,19,27,.94)}
+#leg .thm{display:flex;gap:6px;margin:6px 0}
+#leg .thm button{flex:1;min-height:40px;border-radius:6px;background:rgba(255,255,255,.07);font-weight:600}
+#leg .thm button[aria-pressed=true]{background:rgba(232,69,143,.25);color:#ffd0e4}
+</style>
+<div id="navtop" class="navui" role="status" aria-live="polite"><div class="nvman"><span id="navicon"></span><div><div id="navdist"></div><div id="navtext"></div><div id="navstreet"></div></div></div><div id="navthen"></div></div>
+<div id="navbot" class="navui"><div class="nvt"><div id="navtime"></div><div id="navinfo"></div></div>
+  <button id="navre" style="display:none">Centralizar</button>
+  <button id="navover" aria-label="Visão geral do trajeto"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
+  <button id="navmute" aria-label="Voz das instruções" aria-pressed="true"><svg class="on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><svg class="off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="m16 9 6 6M22 9l-6 6"/></svg></button>
+  <button id="navend">Encerrar</button>
+</div>
 <div id="side">
   <button id="north" class="pane" aria-label="Apontar para o norte"><svg id="nsvg" width="22" height="22" viewBox="0 0 24 24"><path d="M12 2l5 10h-10z" fill="#e8458f"/><path d="M12 22l-5-10h10z" fill="#c9d0db"/></svg></button>
   <button id="add" class="pane" aria-label="Nova tarefa"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>

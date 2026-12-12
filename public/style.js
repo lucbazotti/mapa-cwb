@@ -26,7 +26,17 @@ var PALETA = {
   bldShade: '#97a7c6',
   visit: '#7385af',
   visitEdge: '#5b6d9a',
-  accent: '#e8458f'
+  accent: '#e8458f',
+  outside: '#1b2335', streetText: '#4f5a6b', streetHalo: '#e7eaee', waterText: '#eaf6fb', waterHalo: '#1f6f8e', poiHalo: '#f4f6f9', poiText: '#1c2433', rock: '#b7bdc6'
+};
+
+/* Paleta noturna: fundo quase preto, ruas cinza, prédios roxo-escuro (ícones e cores das missões continuam iguais) */
+var NOITE = {
+  out: '#0f131b', land: '#1d1f25', civic: '#212329', ind: '#202127', road: '#41444d', roadEdge: '#2c2e35', svc: '#363940',
+  path: '#33363d', rail: '#4b4e57', hwy: '#6b6d72', hwyEdge: '#4a4c52', hwyLine: '#8f8c7c',
+  water: '#2b3a46', waterHi: '#55707f', park: '#1f3b2c', grass: '#203a2d', farm: '#26352c', wood: '#1a3226', wet: '#1f3933', sand: '#3d3a30', pitch: '#22402f',
+  bld: '#2c2850', bldEdge: '#3b3566', bldShade: '#1a1733', visit: '#4c4489', visitEdge: '#665cb0', accent: '#ff4fa3',
+  outside: '#0c0f16', streetText: '#a3abba', streetHalo: '#1d1f25', waterText: '#a9c3d1', waterHalo: '#1d2a33', poiHalo: '#1d1f25', poiText: '#e8ebf2', rock: '#2d2f35'
 };
 
 /* Categorias dos pontos do OpenStreetMap */
@@ -141,7 +151,7 @@ function buildStyle(C) {
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': C.land } },
       { id: 'landcover', type: 'fill', source: 'om', 'source-layer': 'landcover',
-        paint: { 'fill-antialias': false, 'fill-color': ['match', ['get', 'class'], 'wood', C.wood, 'grass', C.grass, 'farmland', C.farm, 'wetland', C.wet, 'sand', C.sand, 'rock', '#b7bdc6', C.grass] } },
+        paint: { 'fill-antialias': false, 'fill-color': ['match', ['get', 'class'], 'wood', C.wood, 'grass', C.grass, 'farmland', C.farm, 'wetland', C.wet, 'sand', C.sand, 'rock', C.rock || '#b7bdc6', C.grass] } },
       { id: 'landuse', type: 'fill', source: 'om', 'source-layer': 'landuse',
         filter: cls(['cemetery', 'stadium', 'pitch', 'playground', 'industrial', 'railway', 'hospital', 'school', 'college', 'university', 'commercial', 'retail']),
         paint: { 'fill-color': ['match', ['get', 'class'], ['cemetery'], C.grass, ['stadium', 'pitch', 'playground'], C.pitch, ['industrial', 'railway'], C.ind, C.civic] } },
@@ -167,17 +177,17 @@ function buildStyle(C) {
         paint: { 'fill-color': '#c2213a', 'fill-opacity': ['coalesce', ['get', 'op'], 0.3] } },
       { id: 'danger-line', type: 'line', source: 'danger', layout: { 'line-join': 'miter' },
         paint: { 'line-color': '#e0313b', 'line-opacity': 0.95, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1, 16, 2.2] } },
-      { id: 'mask', type: 'fill', source: 'mask', paint: { 'fill-color': '#1b2335', 'fill-opacity': 0.9 } },
+      { id: 'mask', type: 'fill', source: 'mask', paint: { 'fill-color': C.outside || '#1b2335', 'fill-opacity': 0.9 } },
       { id: 'mask-fade', type: 'line', source: 'mask', layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#1b2335', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 16, 12, 30, 16, 44], 'line-blur': ['interpolate', ['linear'], ['zoom'], 6, 16, 12, 30, 16, 44] } },
+        paint: { 'line-color': C.outside || '#1b2335', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 16, 12, 30, 16, 44], 'line-blur': ['interpolate', ['linear'], ['zoom'], 6, 16, 12, 30, 16, 44] } },
       { id: 'route-case', type: 'line', source: 'route', layout: round, paint: { 'line-color': '#ffffff', 'line-width': z(10, 5, 16, 12, 18, 18) } },
       { id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': C.accent, 'line-width': z(10, 3, 16, 8, 18, 13) } },
       { id: 'street-name', type: 'symbol', source: 'om', 'source-layer': 'transportation_name', minzoom: 14,
         layout: { 'symbol-placement': 'line', 'text-field': nm, 'text-font': ['Noto Sans Regular'], 'text-size': z(14, 10, 18, 13), 'text-max-angle': 30 },
-        paint: { 'text-color': '#4f5a6b', 'text-halo-color': '#e7eaee', 'text-halo-width': 1.4 } },
+        paint: { 'text-color': C.streetText || '#4f5a6b', 'text-halo-color': C.streetHalo || '#e7eaee', 'text-halo-width': 1.4 } },
       { id: 'water-name', type: 'symbol', source: 'om', 'source-layer': 'water_name', minzoom: 12,
         layout: { 'text-field': nm, 'text-font': ['Noto Sans Italic'], 'text-size': 12 },
-        paint: { 'text-color': '#eaf6fb', 'text-halo-color': '#1f6f8e', 'text-halo-width': 1 } },
+        paint: { 'text-color': C.waterText || '#eaf6fb', 'text-halo-color': C.waterHalo || '#1f6f8e', 'text-halo-width': 1 } },
       { id: 'poi', type: 'symbol', source: 'om', 'source-layer': 'poi', minzoom: 14, filter: ['!=', POI_ICON, ''],
         layout: {
           'icon-image': ['step', ['zoom'], ['match', POI_CAT, 'shop', '', POI_ICON], 16, POI_ICON], 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.72, 17, 1],
@@ -185,7 +195,7 @@ function buildStyle(C) {
           'text-field': ['step', ['zoom'], '', 17, nm], 'text-font': ['Noto Sans Bold'], 'text-size': 11,
           'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9
         },
-        paint: { 'text-color': '#1c2433', 'text-halo-color': '#f4f6f9', 'text-halo-width': 1.5 } },
+        paint: { 'text-color': C.poiText || '#1c2433', 'text-halo-color': C.poiHalo || '#f4f6f9', 'text-halo-width': 1.5 } },
       { id: 'parks', type: 'symbol', source: 'parks', minzoom: 12.5, filter: ['step', ['zoom'], ['>=', ['get', 'a'], 20000], 16, true],
         layout: { 'icon-image': 'ic|8a4fd8|ffffff|tree|0', 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 12.5, 0.6, 16, 0.95], 'icon-padding': 4,
           'symbol-sort-key': ['-', 0, ['get', 'a']],

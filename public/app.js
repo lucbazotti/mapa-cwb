@@ -198,6 +198,8 @@ Promise.all(Object.keys(GL).map(function (n) { return loadImg(glyphSrc(GL[n])).t
 
 function start() {
   if (!window.maplibregl) { $('bootmsg').textContent = 'Sem conexão. Abra o app com internet ao menos uma vez.'; return; }
+  themeNow = themeMode === 'auto' ? (isNight() ? 'noite' : 'dia') : themeMode; C = themeNow === 'noite' ? NOITE : PALETA;
+  document.documentElement.classList.toggle('night', themeNow === 'noite');
   map = new maplibregl.Map({
     container: 'map', style: buildStyle(C), bounds: [[R.w, R.s], [R.e, R.n]], fitBoundsOptions: { padding: { top: 80, bottom: 90, left: 24, right: 24 } },
     minZoom: 5, maxZoom: 19, maxPitch: 0, pitchWithRotate: false, dragRotate: true,
@@ -211,6 +213,7 @@ function start() {
   map.on('load', function () {
     $('boot').style.opacity = 0; setTimeout(function () { $('boot').style.display = 'none'; }, 450);
     renderVisited(); applyCats(); renderTour(); renderParks(); renderTasks(); setupOverture(); drawMask(); autoLocate(); renderZones(); loadZones(); groupBoot();
+    applyTheme(true);
     if (!zonesOn) ['danger', 'danger-line'].forEach(function (l) { map.setLayoutProperty(l, 'visibility', 'none'); });
   });
   map.on('idle', refineZones);
@@ -220,6 +223,7 @@ function start() {
   bindMap(); bindUI(); renderLegend();
   setInterval(function () { if (map.loaded()) { renderTasks(); renderZones(); } if (panelOpen() && (ptab === 'missoes' || ptab === 'zonas')) renderPanel(); }, 60000);
   setInterval(loadZones, 5 * 60000);
+  setInterval(function () { applyTheme(false); }, 60000);
 }
 var warned = false;
 function netWarn() { if (!warned) { warned = true; toast('Sem internet: parte do mapa pode não aparecer'); } }
@@ -787,7 +791,10 @@ function picking() { return $('pickbar').style.display === 'block'; }
 /* ---------- legenda ---------- */
 function renderLegend() {
   var row = function (icon, t, s) { return '<div class="it"><img src="' + iconURL(icon) + '" alt=""><span class="t">' + esc(t) + (s ? '<small>' + esc(s) + '</small>' : '') + '</span></div>'; };
-  var html = '<h3 class="h">Missões e tarefas</h3>' +
+  var html = '<h3 class="h">Visual do mapa</h3><div class="thm">' + [['auto', 'Automático'], ['dia', 'Dia'], ['noite', 'Noite']].map(function (o) {
+      return '<button data-theme="' + o[0] + '" aria-pressed="' + (themeMode === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="info">No automático, o mapa escurece do pôr ao nascer do sol.</div>' +
+    '<h3 class="h">Missões e tarefas</h3>' +
     row('ic|ee4f9b|111111|L:A|0', 'Missão principal', 'Precisa ser cumprida. A letra é a inicial de quem faz.') +
     row('ic|141518|ee4f9b|L:B|0', 'Missão secundária', 'Opcional.') +
     row('ic|8a4fd8|ffffff|fish|0', 'Atividade e lazer', 'Tarefas curtas, parques, zoológico, pesca, boliche, sinuca.') +
@@ -811,28 +818,156 @@ function renderLegend() {
 
 /* ---------- rota ---------- */
 var routeDest = null;
-function routeTo(dest, label, from) {
+function routeTo(dest, label, from, reroute) {
   var org = from || me;
   if (!org) { toast('Ative sua localização para traçar a rota'); routeDest = { c: dest, l: label }; startLocate(false); return; }
   routeDest = null;
-  $('rinfo').textContent = 'Calculando…'; $('rbar').style.display = 'flex';
-  fetch('https://router.project-osrm.org/route/v1/driving/' + org[0] + ',' + org[1] + ';' + dest[0] + ',' + dest[1] + '?overview=full&geometries=geojson')
+  if (!reroute) { $('rinfo').textContent = 'Calculando…'; $('rbar').style.display = 'flex'; }
+  fetch('https://router.project-osrm.org/route/v1/driving/' + org[0] + ',' + org[1] + ';' + dest[0] + ',' + dest[1] + '?overview=full&geometries=geojson&steps=true')
     .then(function (r) { return r.json(); })
     .then(function (j) {
       var rt = j.routes && j.routes[0]; if (!rt) throw new Error('sem rota');
       map.getSource('route').setData({ type: 'Feature', properties: {}, geometry: rt.geometry });
       $('rinfo').textContent = (label ? label + ' · ' : '') + fmtDist(rt.distance) + ' · ' + fmtTime(rt.duration);
       activeRoute = { label: label, dist: rt.distance, time: rt.duration }; if (panelOpen() && ptab === 'rota') renderPanel();
-      var b = new maplibregl.LngLatBounds(); rt.geometry.coordinates.forEach(function (p) { b.extend(p); });
-      follow = false; $('loc').classList.remove('on');
-      map.fitBounds(b, { padding: { top: 140, bottom: window.innerWidth < 760 ? 260 : 60, left: 50, right: window.innerWidth < 760 ? 50 : 440 }, maxZoom: 17 });
-      if (!from && me) setTimeout(function () { if (!activeRoute) return; hideCard(); follow = true; $('loc').classList.add('on'); map.easeTo({ center: me, zoom: 16.5, duration: 1200 }); }, 3500);
-      toast('Trajeto iniciado' + (label ? ' até ' + label : ''));
+      if (wpMarker && !reroute) { try { wpMarker.setLngLat(dest); } catch (e) {} }
+      startNav(rt, dest, label, !from && !!me);
+      if (!reroute) say('Trajeto iniciado' + (label ? ' até ' + label : ''));
     })
-    .catch(function () { $('rbar').style.display = 'none'; toast('Não foi possível calcular a rota agora'); });
+    .catch(function () { $('rbar').style.display = 'none'; if (!reroute) toast('Não foi possível calcular a rota agora'); });
 }
 var activeRoute = null;
-function clearRoute() { map.getSource('route').setData({ type: 'FeatureCollection', features: [] }); $('rbar').style.display = 'none'; activeRoute = null; if (panelOpen() && ptab === 'rota') renderPanel(); }
+function clearRoute() { if (NAV) { var n = NAV; NAV = null; document.documentElement.classList.remove('navmode'); try { map.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } }); } catch (e) {} } map.getSource('route').setData({ type: 'FeatureCollection', features: [] }); $('rbar').style.display = 'none'; activeRoute = null; if (panelOpen() && ptab === 'rota') renderPanel(); }
+
+/* ---------- dia e noite ---------- */
+var themeMode = store.get('cwb.theme', 'auto'), themeNow = 'dia';
+function sunTimes(d, lat, lon) {
+  var rad = Math.PI / 180, day = Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 0)) / 864e5);
+  var g = 2 * Math.PI / 365 * (day - 1);
+  var eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  var dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  var ha = Math.acos(Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(dec)) - Math.tan(lat * rad) * Math.tan(dec)) / rad;
+  var base = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return { rise: new Date(base + (720 - 4 * (lon + ha) - eq) * 6e4), set: new Date(base + (720 - 4 * (lon - ha) - eq) * 6e4) };
+}
+function isNight() {
+  var c = me || [-49.27, -25.43], now = new Date(), t = sunTimes(now, c[1], c[0]);
+  return now < t.rise || now > t.set;
+}
+function applyTheme(force) {
+  var want = themeMode === 'auto' ? (isNight() ? 'noite' : 'dia') : themeMode;
+  if (want === themeNow && !force) return;
+  themeNow = want; C = want === 'noite' ? NOITE : PALETA;
+  document.documentElement.classList.toggle('night', want === 'noite');
+  var meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = want === 'noite' ? '#0c0f16' : '#1a2232';
+  if (!map || !map.getStyle()) return;
+  buildStyle(C).layers.forEach(function (l) {
+    if (!map.getLayer(l.id) || !l.paint) return;
+    Object.keys(l.paint).forEach(function (k) { try { map.setPaintProperty(l.id, k, l.paint[k]); } catch (e) {} });
+  });
+  [['obld', 'fill-color', C.bld], ['obld', 'fill-outline-color', C.bldEdge], ['obld-shade', 'fill-color', C.bldShade], ['opoi', 'text-color', C.poiText], ['opoi', 'text-halo-color', C.poiHalo]].forEach(function (p) {
+    if (map.getLayer(p[0])) try { map.setPaintProperty(p[0], p[1], p[2]); } catch (e) {}
+  });
+}
+
+/* ---------- navegação (trajeto em andamento) ---------- */
+var NAV = null, navMute = store.get('cwb.navmute', false), navFollow = true, lastReroute = 0, offCount = 0;
+var MOD = { left: 'à esquerda', right: 'à direita', 'slight left': 'levemente à esquerda', 'slight right': 'levemente à direita', 'sharp left': 'fortemente à esquerda', 'sharp right': 'fortemente à direita', uturn: 'retorne', straight: 'em frente' };
+function stepText(s) {
+  var m = s.modifier || 'straight', mod = MOD[m] || '';
+  if (s.type === 'arrive') return 'Você chegou ao destino';
+  if (s.type === 'depart') return 'Siga' + (s.name ? ' pela ' + s.name : '');
+  if (s.type === 'roundabout' || s.type === 'rotary' || s.type === 'roundabout turn') return 'Na rotatória, pegue a ' + (s.exit || 1) + 'ª saída';
+  if (m === 'uturn') return 'Faça o retorno';
+  if (s.type === 'continue' || s.type === 'new name') return m === 'straight' ? 'Continue em frente' : 'Mantenha-se ' + mod;
+  if (s.type === 'merge') return 'Entre ' + mod;
+  if (s.type === 'on ramp') return 'Pegue a alça ' + mod;
+  if (s.type === 'off ramp') return 'Saia ' + mod;
+  if (s.type === 'fork') return 'Na bifurcação, mantenha-se ' + mod;
+  return m === 'straight' ? 'Siga em frente' : 'Vire ' + mod;
+}
+function stepIcon(s) {
+  var m = s.modifier || 'straight', rot = { straight: 0, 'slight right': 35, right: 90, 'sharp right': 135, 'slight left': -35, left: -90, 'sharp left': -135 }[m] || 0;
+  if (s.type === 'arrive') return '<svg viewBox="0 0 48 48"><path d="M24 44s-13-12.4-13-22a13 13 0 0 1 26 0c0 9.6-13 22-13 22z" fill="#fff"/><circle cx="24" cy="22" r="5" fill="#e8458f"/></svg>';
+  if (s.type === 'roundabout' || s.type === 'rotary') return '<svg viewBox="0 0 48 48"><circle cx="24" cy="22" r="8" fill="none" stroke="#fff" stroke-width="4"/><path d="M24 44V30M30 16l7-7M33 9h4v4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  if (m === 'uturn') return '<svg viewBox="0 0 48 48"><path d="M30 42V18a8 8 0 0 0-16 0v12" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M7 25l7 9 7-9" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  if (rot === 0) return '<svg viewBox="0 0 48 48"><path d="M24 44V8M13 18 24 6l11 12" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var tf = (rot < 0 ? 'translate(48 0) scale(-1 1) ' : '') + (Math.abs(rot) === 35 ? 'rotate(-28 24 30)' : Math.abs(rot) === 135 ? 'rotate(35 24 30)' : '');
+  return '<svg viewBox="0 0 48 48"><g transform="' + tf + '"><path d="M16 44V27c0-6 4-10 10-10h11" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 8l9 9-9 9" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
+}
+function localXY(c, o) { var k = Math.cos(o[1] * Math.PI / 180) * 111320; return [(c[0] - o[0]) * k, (c[1] - o[1]) * 110540]; }
+function projectOnRoute(p) {
+  var cs = NAV.coords, best = { d: 1e12, along: 0, i: 0 };
+  for (var i = 0; i < cs.length - 1; i++) {
+    var a = localXY(cs[i], p), b = localXY(cs[i + 1], p), dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+    var t = L2 ? Math.max(0, Math.min(1, -(a[0] * dx + a[1] * dy) / L2)) : 0, x = a[0] + t * dx, y = a[1] + t * dy, d = Math.sqrt(x * x + y * y);
+    if (d < best.d) best = { d: d, along: NAV.cum[i] + t * (NAV.cum[i + 1] - NAV.cum[i]), i: i };
+  }
+  return best;
+}
+function bearingAt(i) {
+  var a = NAV.coords[i], b = NAV.coords[Math.min(i + 1, NAV.coords.length - 1)], r = Math.PI / 180;
+  var y = Math.sin((b[0] - a[0]) * r) * Math.cos(b[1] * r), x = Math.cos(a[1] * r) * Math.sin(b[1] * r) - Math.sin(a[1] * r) * Math.cos(b[1] * r) * Math.cos((b[0] - a[0]) * r);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
+function say(t) {
+  if (navMute || !window.speechSynthesis) return;
+  try { var u = new SpeechSynthesisUtterance(t); u.lang = 'pt-BR'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
+}
+function startNav(rt, dest, label, live) {
+  var cs = rt.geometry.coordinates, cum = [0];
+  for (var i = 1; i < cs.length; i++) cum.push(cum[i - 1] + dist(cs[i - 1], cs[i]));
+  NAV = { dest: dest, label: label, coords: cs, cum: cum, total: cum[cum.length - 1], dur: rt.duration, live: live, stepIdx: -1, warned: {}, steps: [] };
+  (rt.legs || []).forEach(function (lg) { (lg.steps || []).forEach(function (s) {
+    NAV.steps.push({ type: s.maneuver.type, modifier: s.maneuver.modifier, exit: s.maneuver.exit, name: s.name || s.ref || '', loc: s.maneuver.location });
+  }); });
+  NAV.steps.forEach(function (s) { s.along = projectOnRoute(s.loc).along; });
+  document.documentElement.classList.add('navmode'); hideCard(); closePanel(); $('res').style.display = 'none';
+  $('rbar').style.display = 'none'; navFollow = live;
+  if (live) { try { map.setMaxPitch(60); } catch (e) {} follow = true; }
+  $('navmute').setAttribute('aria-pressed', !navMute);
+  navUpdate(true);
+}
+function endNav(msg) {
+  if (!NAV) return;
+  NAV = null; document.documentElement.classList.remove('navmode');
+  try { map.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 800 }); } catch (e) {}
+  setTimeout(function () { try { map.setMaxPitch(0); } catch (e) {} }, 900);
+  clearRoute(); if (msg) toast(msg);
+}
+function navUpdate(first) {
+  if (!NAV) return;
+  var pos = NAV.live && me ? me : NAV.coords[0], pr = projectOnRoute(pos), along = pr.along;
+  var remain = Math.max(0, NAV.total - along), secs = NAV.dur * (NAV.total ? remain / NAV.total : 0);
+  var next = null, idx = -1;
+  for (var i = 0; i < NAV.steps.length; i++) if (NAV.steps[i].along > along + 8 && NAV.steps[i].type !== 'depart') { next = NAV.steps[i]; idx = i; break; }
+  if (!next) next = NAV.steps[NAV.steps.length - 1] || { type: 'arrive' };
+  var dNext = Math.max(0, (next.along || NAV.total) - along);
+  var after = NAV.steps[idx + 1];
+  $('navicon').innerHTML = stepIcon(next);
+  $('navdist').textContent = fmtDist(dNext);
+  $('navtext').textContent = stepText(next);
+  $('navstreet').textContent = next.type === 'arrive' ? (NAV.label || '') : (next.name || '');
+  $('navthen').innerHTML = after && after.type !== 'depart' ? 'Depois <span class="ni">' + stepIcon(after) + '</span> ' + esc(after.type === 'arrive' ? 'destino' : (after.name || stepText(after))) : '';
+  $('navthen').style.display = after ? '' : 'none';
+  $('navtime').textContent = fmtTime(secs);
+  var eta = new Date(Date.now() + secs * 1000);
+  $('navinfo').textContent = fmtDist(remain) + ' · chegada ' + pad(eta.getHours()) + ':' + pad(eta.getMinutes());
+  if (idx !== NAV.stepIdx) { NAV.stepIdx = idx; if (!first || NAV.live) say((next.type === 'arrive' ? '' : 'Em ' + fmtDist(dNext) + ', ') + stepText(next).toLowerCase() + (next.name && next.type !== 'arrive' ? ', na ' + next.name : '')); }
+  else if (dNext < 150 && !NAV.warned[idx] && NAV.live) { NAV.warned[idx] = 1; say(stepText(next) + (next.name ? ', na ' + next.name : '')); }
+  if (NAV.live && me) {
+    if (remain < 30) return endNav('Você chegou' + (NAV.label ? ' a ' + NAV.label : ''));
+    if (pr.d > 60) { offCount++; if (offCount >= 2 && Date.now() - lastReroute > 15000) { lastReroute = Date.now(); offCount = 0; toast('Recalculando a rota…'); say('Recalculando'); routeTo(NAV.dest, NAV.label, null, true); return; } } else offCount = 0;
+    if (navFollow) {
+      var h = map.getContainer().clientHeight;
+      map.easeTo({ center: me, bearing: bearingAt(pr.i), pitch: 50, zoom: Math.max(16.5, Math.min(18, map.getZoom())), padding: { top: h * 0.38, bottom: 90, left: 0, right: 0 }, duration: first ? 1200 : 900 });
+      if (meMarker) meMarker.setRotation(bearingAt(pr.i));
+    }
+  } else if (first) {
+    var bb = new maplibregl.LngLatBounds(); NAV.coords.forEach(function (c) { bb.extend(c); });
+    map.fitBounds(bb, { padding: { top: 200, bottom: 160, left: 40, right: 40 }, maxZoom: 16 });
+  }
+}
 
 /* ---------- localização ---------- */
 function meEl() {
@@ -858,7 +993,8 @@ function onPos(p) {
     if (quietStart) { quietStart = false; } else
     if (inRegionPoly(me)) { follow = true; $('loc').classList.add('on'); map.flyTo({ center: me, zoom: 16.5 }); }
     else toast('Você está fora da área do mapa');
-  } else if (follow && !picking()) map.easeTo({ center: me, duration: 700 });
+  } else if (NAV) navUpdate();
+  else if (follow && !picking()) map.easeTo({ center: me, duration: 700 });
   if (routeDest) routeTo(routeDest.c, routeDest.l);
   autoMark(p.coords.accuracy);
   pushLoc(p.coords.accuracy, p.coords.heading);
@@ -1029,7 +1165,7 @@ function bindMap() {
   map.on('touchmove', function (e) { if (lpStart && (Math.abs(e.point.x - lpStart.x) > 8 || Math.abs(e.point.y - lpStart.y) > 8)) clearTimeout(lpT); });
   map.on('touchend', function () { clearTimeout(lpT); });
   map.on('touchcancel', function () { clearTimeout(lpT); });
-  map.on('dragstart', function () { if (follow) { follow = false; $('loc').classList.remove('on'); } });
+  map.on('dragstart', function () { if (follow) { follow = false; $('loc').classList.remove('on'); } if (NAV && NAV.live) { navFollow = false; $('navre').style.display = ''; } });
   map.on('rotate', function () {
     var b = map.getBearing();
     $('north').style.display = Math.abs(b) > 0.5 ? 'grid' : 'none';
@@ -1043,6 +1179,14 @@ function bindUI() {
   $('loc').onclick = function () { startLocate(true); };
   $('add').onclick = function () { openForm(null); };
   $('rclose').onclick = clearRoute;
+  $('navend').onclick = function () { endNav('Trajeto encerrado'); };
+  $('navre').onclick = function () { navFollow = true; this.style.display = 'none'; navUpdate(true); };
+  $('navover').onclick = function () {
+    if (!NAV) return; navFollow = false; $('navre').style.display = '';
+    var bb = new maplibregl.LngLatBounds(); NAV.coords.forEach(function (c) { bb.extend(c); });
+    map.fitBounds(bb, { pitch: 0, bearing: 0, padding: { top: 200, bottom: 160, left: 40, right: 40 }, maxZoom: 16 });
+  };
+  $('navmute').onclick = function () { navMute = !navMute; store.set('cwb.navmute', navMute); this.setAttribute('aria-pressed', !navMute); if (navMute && window.speechSynthesis) speechSynthesis.cancel(); };
   $('q').addEventListener('input', function () {
     $('qx').style.display = this.value ? 'grid' : 'none';
     clearTimeout(sT); var v = this.value; suggestLocal(v); sT = setTimeout(function () { doSearch(v); }, 280);
@@ -1077,6 +1221,8 @@ function bindUI() {
     map.flyTo({ center: t.c, zoom: Math.max(map.getZoom(), 15.5) }); showTask(t.id);
   });
   $('legbody').addEventListener('click', function (e) {
+    var tb = e.target.closest('[data-theme]');
+    if (tb) { themeMode = tb.dataset.theme; store.set('cwb.theme', themeMode); applyTheme(true); renderLegend(); return; }
     var b = e.target.closest('[data-c]'); if (!b) return;
     var id = b.dataset.c, i = catsOn.indexOf(id);
     if (i > -1) catsOn.splice(i, 1); else catsOn.push(id);
