@@ -67,14 +67,14 @@ var OVW = {
   burger: ['fast_food', 'burger', 'hot_dog', 'fried_chicken'],
   cafe: ['cafe', 'coffee', 'bakery', 'tea_room', 'patisserie', 'donut', 'juice_bar'],
   food: ['restaurant', 'steakhouse', 'bistro', 'diner', 'eatery', 'food_court', 'pizzeria', 'churrascaria'],
-  bank: ['bank', 'credit_union'],
-  market: ['supermarket', 'grocery', 'convenience_store', 'butcher', 'greengrocer', 'fruits_and_vegetables', 'hypermarket', 'wholesale_store', 'market'],
+  bank: ['"bank', '_bank"', 'banks', 'credit_union'],
+  market: ['supermarket', 'grocery', 'convenience_store', 'butcher', 'greengrocer', 'fruits_and_vegetables', 'hypermarket', 'wholesale_store', 'farmers_market'],
   cloth: ['clothing', 'shoe_store', 'fashion', 'boutique', 'lingerie'],
   fun: { paw: ['zoo', 'aquarium'], film: ['movie_theater', 'cinema', 'theater', 'theatre'], pin: ['bowling'], fish: ['fishing'],
     ball: ['pool_hall', 'billiard', 'arcade', 'amusement_park', 'water_park', 'go_kart', 'escape_room', 'trampoline', 'stadium'] },
-  shop: ['_store', 'shopping', 'shop']
+  shop: ['_store', 'shopping_center', 'boutique', 'department_store']
 };
-var _ovRaw = ['coalesce', ['get', 'categories'], ['get', 'taxonomy'], ['get', 'basic_category'], ''];
+var _ovRaw = ['coalesce', ['get', 'taxonomy'], ['get', 'categories'], ['get', 'basic_category'], ''];
 var _ovP = ['slice', _ovRaw, 0, ['case', ['>', ['index-of', 'altern', _ovRaw], -1], ['index-of', 'altern', _ovRaw], ['length', _ovRaw]]];
 var _ovHas = function (L) { return ['any'].concat(L.map(function (w) { return ['in', w, ['var', 'p']]; })); };
 var OV_CAT = ['let', 'p', _ovP, ['case',
@@ -167,10 +167,9 @@ function buildStyle(C) {
         paint: { 'fill-color': '#c2213a', 'fill-opacity': ['coalesce', ['get', 'op'], 0.3] } },
       { id: 'danger-line', type: 'line', source: 'danger', layout: { 'line-join': 'miter' },
         paint: { 'line-color': '#e0313b', 'line-opacity': 0.95, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1, 16, 2.2] } },
-      { id: 'mask', type: 'fill', source: 'mask', paint: { 'fill-color': C.out, 'fill-opacity': 0.96 } },
-      { id: 'mask-fade', type: 'line', source: 'mask', layout: round,
-        paint: { 'line-color': C.out, 'line-opacity': 0.8, 'line-width': z(9, 24, 12, 60, 15, 170, 18, 420), 'line-blur': z(9, 24, 12, 60, 15, 170, 18, 420) } },
-            { id: 'mask-edge', type: 'line', source: 'mask', paint: { 'line-color': '#eef2f7', 'line-width': 1, 'line-opacity': 0.18 } },
+      { id: 'mask', type: 'fill', source: 'mask', paint: { 'fill-color': '#1b2335', 'fill-opacity': 0.9 } },
+      { id: 'mask-fade', type: 'line', source: 'mask', layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#1b2335', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 16, 12, 30, 16, 44], 'line-blur': ['interpolate', ['linear'], ['zoom'], 6, 16, 12, 30, 16, 44] } },
       { id: 'route-case', type: 'line', source: 'route', layout: round, paint: { 'line-color': '#ffffff', 'line-width': z(10, 5, 16, 12, 18, 18) } },
       { id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': C.accent, 'line-width': z(10, 3, 16, 8, 18, 13) } },
       { id: 'street-name', type: 'symbol', source: 'om', 'source-layer': 'transportation_name', minzoom: 14,
@@ -187,7 +186,7 @@ function buildStyle(C) {
           'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9
         },
         paint: { 'text-color': '#1c2433', 'text-halo-color': '#f4f6f9', 'text-halo-width': 1.5 } },
-      { id: 'parks', type: 'symbol', source: 'parks', minzoom: 12.5,
+      { id: 'parks', type: 'symbol', source: 'parks', minzoom: 12.5, filter: ['step', ['zoom'], ['>=', ['get', 'a'], 20000], 16, true],
         layout: { 'icon-image': 'ic|8a4fd8|ffffff|tree|0', 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 12.5, 0.6, 16, 0.95], 'icon-padding': 4,
           'symbol-sort-key': ['-', 0, ['get', 'a']],
           'text-field': ['step', ['zoom'], '', 15.5, ['get', 'n']], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-optional': true, 'text-max-width': 9 },

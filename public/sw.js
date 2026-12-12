@@ -1,5 +1,5 @@
 /* Guarda o app e os trechos do mapa já vistos, para abrir mais rápido e funcionar com pouca internet */
-var V = 'cwb-app-v7', TILES = 'cwb-tiles-v1', LIB = 'cwb-lib-v1';
+var V = 'cwb-app-v8', TILES = 'cwb-tiles-v1', LIB = 'cwb-lib-v1';
 var SHELL = ['./', './index.html', './style.js', './app.js', './manifest.webmanifest', './region.json', './zones.json', './parks.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {

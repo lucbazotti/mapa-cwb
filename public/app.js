@@ -264,13 +264,16 @@ function ovDiag() {
 }
 function showOvPoi(f) {
   var p = f.properties, ll = f.geometry.coordinates;
-  var raw = String(p.categories || p.taxonomy || p.basic_category || ''), m = /"primary"\s*:\s*"([^"]+)"/.exec(raw), prim = m ? m[1] : (p.basic_category || '');
+  var raw = String(p.taxonomy || p.categories || ''), m = /"primary"\s*:\s*"([^"]+)"/.exec(raw), prim = m ? m[1] : (p.basic_category || '');
   var name = p['@name'] || 'Estabelecimento';
   var key = ovKey(prim);
   showCard({ icon: POI_ICONS[key] || POI_ICONS.shop, title: name, sub: prim ? prim.replace(/_/g, ' ') : 'Estabelecimento',
     color: key === 'cloth' ? '#ee4f9b' : key.indexOf('fun') === 0 ? '#a98bf0' : '#cfd6e2', avBg: key === 'cloth' ? '#ee4f9b' : key.indexOf('fun') === 0 ? '#8a4fd8' : '#e9edf3',
-    rows: distRow(ll), actions: [{ label: 'Traçar rota', fn: function () { routeTo(ll, name); } }, createHere(ll, name)] });
+    rows: distRow(ll).concat(ovAddr(p) ? [['Endereço', ovAddr(p)]] : []).concat(ovPhone(p) ? [['Telefone', ovPhone(p)]] : []),
+    actions: [{ label: 'Iniciar trajeto', primary: true, fn: function () { routeTo(ll, name); } }, createHere(ll, name)] });
 }
+function ovAddr(p) { try { var a = JSON.parse(p.addresses || '[]')[0]; return a ? [a.freeform, a.locality].filter(Boolean).join(', ') : ''; } catch (e) { return ''; } }
+function ovPhone(p) { try { var t = JSON.parse(p.phones || '[]')[0] || ''; var m = /^\+55(\d{2})(\d{4,5})(\d{4})$/.exec(t); return m ? '(' + m[1] + ') ' + m[2] + '-' + m[3] : t; } catch (e) { return ''; } }
 function ovKey(prim) {
   var t = String(prim || '');
   var has = function (arr) { return arr.some(function (x) { return t.indexOf(x) > -1; }); };
@@ -386,14 +389,14 @@ function showZone(p) {
     var z = RISK[p.zs];
     return showCard({ variant: 'danger', title: z.n, lead: 'Área de risco conhecida: ' + z.n + '.', desc: z.d,
       items: [['alert', z.k], ['doc', 'Fonte: ' + z.s]].concat(me ? [['pin', 'Distância: ' + fmtDist(dist(me, z.c))]] : []),
-      actions: [{ label: 'Traçar rota', fn: function () { routeTo(z.c, z.n); } }] });
+      actions: [{ label: 'Iniciar trajeto', fn: function () { routeTo(z.c, z.n); } }] });
   }
   var n = null; newsZones.forEach(function (z) { if (z.id === p.zn) n = z; }); if (!n) return;
   var c = [n.lon, n.lat];
   showCard({ variant: 'danger', title: n.place, lead: 'Ocorrência recente em ' + n.place + (n.city ? ', ' + n.city : '') + '.', desc: n.title,
     items: [['alert', n.kind], ['clock', 'Notícia ' + ago(n.ts) + ' · alerta até ' + fmtDate(new Date(n.expires))], ['doc', 'Fonte: ' + (n.source || 'Notícias')]].concat(me ? [['pin', 'Distância: ' + fmtDist(dist(me, c))]] : []),
     actions: [{ label: 'Ler notícia', primary: true, fn: function () { var a = document.createElement('a'); a.href = n.url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); } },
-      { label: 'Traçar rota', fn: function () { routeTo(c, n.place); } }] });
+      { label: 'Iniciar trajeto', fn: function () { routeTo(c, n.place); } }] });
 }
 
 /* ---------- visitas ---------- */
@@ -428,7 +431,7 @@ function renderParks() {
 function showPark(i) {
   var p = PARKS[i];
   showCard({ icon: 'ic|8a4fd8|ffffff|tree|0', title: p.n, sub: 'Parque' + (p.a >= 10000 ? ' · ' + (p.a / 10000).toFixed(p.a >= 100000 ? 0 : 1).replace('.', ',') + ' ha' : ''), color: '#a98bf0', avBg: '#8a4fd8',
-    rows: distRow(p.c), actions: [{ label: 'Traçar rota', fn: function () { routeTo(p.c, p.n); } }, createHere(p.c, p.n)] });
+    rows: distRow(p.c), actions: [{ label: 'Iniciar trajeto', fn: function () { routeTo(p.c, p.n); } }, createHere(p.c, p.n)] });
 }
 function renderTour() {
   map.getSource('tour').setData({ type: 'FeatureCollection', features: LANDMARKS.map(function (l, i) {
@@ -490,7 +493,7 @@ var GPSSVG = '<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy
 function showCard(o) {
   cardCtx = o; o.color = o.color || o.subColor;
   var acts = (o.actions || []).slice(), gps = null;
-  if (o.variant !== 'danger') acts = acts.filter(function (a) { if (a.label === 'Traçar rota' && !gps) { gps = a; return false; } return true; });
+  if (o.variant !== 'danger') acts.forEach(function (a) { if (a.label === 'Iniciar trajeto' && !gps) gps = a; });
   var actHtml = acts.map(function (a, i) { return '<button data-a="' + (o.actions.indexOf(a)) + '" class="btn' + (a.primary ? ' p' : '') + (a.danger ? ' d' : '') + '">' + esc(a.label) + '</button>'; }).join('');
   var html;
   if (o.variant === 'danger') {
@@ -537,7 +540,7 @@ function showPoi(f) {
     color: cat === 'cloth' ? '#ee4f9b' : cat.indexOf('fun') === 0 ? '#a98bf0' : '#cfd6e2', avBg: cat === 'cloth' ? '#ee4f9b' : cat.indexOf('fun') === 0 ? '#8a4fd8' : '#e9edf3',
     rows: distRow(ll).concat([['Situação', v ? 'Visitado' : 'Não visitado', v ? 'okc' : '']]),
     actions: [
-      { label: 'Traçar rota', primary: true, fn: function () { routeTo(ll, name); } },
+      { label: 'Iniciar trajeto', primary: true, fn: function () { routeTo(ll, name); } },
       { label: v ? 'Desmarcar visita' : 'Marcar como visitado', fn: function () {
         if (v) delete poiVisited[k]; else { poiVisited[k] = Date.now(); var b = bldAt(ll); if (b) addVisit(b.geometry); }
         store.set('cwb.poivisit', poiVisited); showPoi(f);
@@ -549,7 +552,7 @@ function showPoi(f) {
 function showTour(i) {
   var l = LANDMARKS[i];
   showCard({ icon: 'ic|' + TOUR + '|' + l.g + '|0', title: l.n, sub: 'Ponto turístico', color: '#f2c230', avBg: '#f2c230', desc: l.d, rows: distRow(l.c),
-    actions: [{ label: 'Traçar rota', primary: true, fn: function () { routeTo(l.c, l.n); } }, createHere(l.c, l.n)] });
+    actions: [{ label: 'Iniciar trajeto', primary: true, fn: function () { routeTo(l.c, l.n); } }, createHere(l.c, l.n)] });
 }
 function showBld(f, ll) {
   var k = f.properties.k || keyOf(f.geometry), v = isVisited(k), c = [ll.lng, ll.lat];
@@ -561,7 +564,7 @@ function showBld(f, ll) {
         if (v) removeVisit(k); else addVisit(f.geometry);
         showBld({ properties: { k: k }, geometry: f.geometry }, ll);
       } },
-      { label: 'Traçar rota', fn: function () { routeTo(c, 'Construção'); } },
+      { label: 'Iniciar trajeto', fn: function () { routeTo(c, 'Construção'); } },
       createHere(c)
     ]
   });
@@ -575,8 +578,8 @@ function setWaypoint(ll, title, sub) {
     title: title || 'Ponto marcado', sub: sub || (c[1].toFixed(5).replace('.', ',') + '  ' + c[0].toFixed(5).replace('.', ',')),
     rows: distRow(c),
     actions: [
-      { label: 'Traçar rota', primary: true, fn: function () { routeTo(c, title || 'Ponto marcado'); } },
-      { label: 'Criar tarefa aqui', fn: function () { wpMarker.remove(); openForm(null, { c: c, addr: title ? title + (sub ? ', ' + sub : '') : '' }); } },
+      { label: 'Iniciar trajeto', primary: true, fn: function () { routeTo(c, title || 'Ponto marcado'); } },
+      { label: 'Criar tarefa aqui', primary: true, fn: function () { wpMarker.remove(); openForm(null, { c: c, addr: title ? title + (sub ? ', ' + sub : '') : '' }); } },
       { label: 'Remover ponto', fn: function () { wpMarker.remove(); hideCard(); } }
     ]
   });
@@ -598,7 +601,7 @@ function showTask(id) {
   }
   if (t.addr) rows.push(['Local', t.addr]);
   rows = distRow(t.c).concat(rows);
-  var acts = [{ label: 'Traçar rota', primary: !t.done && t.type !== 'danger', fn: function () { routeTo(t.c, t.title); } }];
+  var acts = [{ label: 'Iniciar trajeto', primary: !t.done && t.type !== 'danger', fn: function () { routeTo(t.c, t.title); } }];
   if (t.type !== 'place') acts.push({ label: t.type === 'danger' ? (t.done ? 'Reativar alerta' : 'Encerrar alerta') : (t.done ? 'Reabrir' : 'Concluir'), fn: function () {
     t.done = !t.done; t.doneAt = t.done ? Date.now() : null; t.updated = Date.now(); pushTask(t);
     if (!t.done && t.type === 'danger' && t.until && t.until < Date.now()) t.until = Date.now() + 24 * 3600e3;
@@ -823,6 +826,8 @@ function routeTo(dest, label, from) {
       var b = new maplibregl.LngLatBounds(); rt.geometry.coordinates.forEach(function (p) { b.extend(p); });
       follow = false; $('loc').classList.remove('on');
       map.fitBounds(b, { padding: { top: 140, bottom: window.innerWidth < 760 ? 260 : 60, left: 50, right: window.innerWidth < 760 ? 50 : 440 }, maxZoom: 17 });
+      if (!from && me) setTimeout(function () { if (!activeRoute) return; hideCard(); follow = true; $('loc').classList.add('on'); map.easeTo({ center: me, zoom: 16.5, duration: 1200 }); }, 3500);
+      toast('Trajeto iniciado' + (label ? ' até ' + label : ''));
     })
     .catch(function () { $('rbar').style.display = 'none'; toast('Não foi possível calcular a rota agora'); });
 }
@@ -1342,7 +1347,7 @@ function showMember(id) {
   var c = [m.loc.lon, m.loc.lat];
   showCard({ title: m.name, sub: 'Do seu grupo', color: m.color, avBg: m.color, photo: m.photo || null, icon: m.photo ? null : 'ic|' + m.color.slice(1) + '|111111|L:' + m.name.charAt(0).toUpperCase() + '|0',
     rows: distRow(c).concat([['Atualizado', ago(m.loc.ts)]]).concat(m.loc.acc ? [['Precisão', 'cerca de ' + fmtDist(m.loc.acc)]] : []),
-    actions: [{ label: 'Traçar rota', primary: true, fn: function () { routeTo(c, m.name); } },
+    actions: [{ label: 'Iniciar trajeto', primary: true, fn: function () { routeTo(c, m.name); } },
       { label: 'Criar tarefa para ' + m.name, fn: function () { openForm(null, { c: c, assign: [m.id] }); } }] });
 }
 function leaveLocal(msg) {
