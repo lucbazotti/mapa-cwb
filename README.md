@@ -1,4 +1,4 @@
-# Mapa CWB
+# ViceMaps
 
 Mapa de Curitiba, São José dos Pinhais, Campo Largo, Criciúma e do trajeto entre elas, com visual de mapa de jogo, missões, grupo com localização em tempo real e zonas de risco.
 

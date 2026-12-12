@@ -1,4 +1,4 @@
-/* Mapa CWB - servidor: grupo, localização, tarefas compartilhadas e zonas de risco a partir de notícias */
+/* ViceMaps - servidor: grupo, localização, tarefas compartilhadas e zonas de risco a partir de notícias */
 import region from '../public/region.json';
 
 const RING = region.geometry.coordinates[0];
@@ -61,7 +61,7 @@ async function api(req, env, url) {
     let o = c ? JSON.parse(c.v) : null;
     if (!o || now - o.ts > 86400e3) {
       try {
-        const j = await (await fetch('https://stac.overturemaps.org/', { headers: { 'user-agent': 'MapaCWB' } })).json();
+        const j = await (await fetch('https://stac.overturemaps.org/', { headers: { 'user-agent': 'ViceMaps' } })).json();
         if (j && typeof j.latest === 'string') { o = { rel: j.latest, ts: now }; await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('ovrel', ?)").bind(JSON.stringify(o)).run(); }
       } catch (e) {}
     }
@@ -200,7 +200,7 @@ async function geocode(env, q, city, uf, budget) {
   const u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&q=' + encodeURIComponent(`${q}, ${city}, ${uf}`);
   let res = null;
   try {
-    const r = await fetch(u, { headers: { 'user-agent': 'MapaCWB/1.0 (app pessoal de mapa)', 'accept-language': 'pt-BR' } });
+    const r = await fetch(u, { headers: { 'user-agent': 'ViceMaps/1.0 (app pessoal de mapa)', 'accept-language': 'pt-BR' } });
     const j = await r.json(); if (j && j[0]) res = { lon: +j[0].lon, lat: +j[0].lat };
   } catch (e) { return undefined; }
   await env.DB.prepare('INSERT OR REPLACE INTO geocache (q, lon, lat, ts) VALUES (?, ?, ?, ?)').bind(key, res ? res.lon : null, res ? res.lat : null, Date.now()).run();
@@ -210,7 +210,7 @@ const Q = '(assalto OR roubo OR furto OR tiroteio OR baleado OR homicídio OR "p
 const FEEDS = ['https://www.bandab.com.br/seguranca/feed/', 'https://www.tribunapr.com.br/noticias/seguranca/feed/', 'https://www.bandab.com.br/feed/', 'https://www.tribunapr.com.br/feed/', 'https://www.bemparana.com.br/feed/', 'https://g1.globo.com/rss/g1/pr/parana/', 'https://g1.globo.com/rss/g1/sc/santa-catarina/', 'https://ndmais.com.br/feed/'];
 const UA = { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', 'accept': 'application/rss+xml, application/xml, text/xml, */*', 'accept-language': 'pt-BR,pt;q=0.9' };
 async function getXml(url, simple) {
-  const r = await fetch(url, { headers: simple ? { 'user-agent': 'Mozilla/5.0 MapaCWB' } : UA, redirect: 'follow' });
+  const r = await fetch(url, { headers: simple ? { 'user-agent': 'Mozilla/5.0 ViceMaps' } : UA, redirect: 'follow' });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const t = await r.text();
   if (t.indexOf('<item') < 0) throw new Error('sem itens (' + t.length + ' bytes)');

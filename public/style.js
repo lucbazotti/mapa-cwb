@@ -164,7 +164,7 @@ function buildStyle(C) {
 
   return {
     version: 8,
-    name: 'Mapa CWB',
+    name: 'ViceMaps',
     glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources: {
       om: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },

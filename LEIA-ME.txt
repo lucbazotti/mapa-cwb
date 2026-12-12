@@ -1,4 +1,4 @@
-MAPA CWB - como publicar e instalar
+VICEMAPS - como publicar e instalar
 
 O app agora tem duas partes que ficam juntas na Cloudflare (gratuito):
 - o app (mapa, tarefas, legenda);

@@ -258,8 +258,8 @@ function start() {
   document.documentElement.classList.toggle('night', themeNow === 'noite');
   map = new maplibregl.Map({
     container: 'map', style: buildStyle(C), bounds: [[R.w, R.s], [R.e, R.n]], fitBoundsOptions: { padding: { top: 80, bottom: 90, left: 24, right: 24 } },
-    minZoom: 5, maxZoom: 19, maxPitch: 0, pitchWithRotate: false, dragRotate: true,
-    maxBounds: [[R.w - 3, R.s - 1], [R.e + 3, R.n + 1]], attributionControl: false
+    minZoom: 3.5, maxZoom: 19, maxPitch: 0, pitchWithRotate: false, dragRotate: true,
+    maxBounds: [[-80, -38], [-28, 9]], attributionControl: false
   });
   map.touchPitch.disable(); window.cwbMap = map;
   map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
@@ -268,7 +268,7 @@ function start() {
   });
   map.on('load', function () {
     $('boot').style.opacity = 0; setTimeout(function () { $('boot').style.display = 'none'; }, 450);
-    renderVisited(); applyCats(); renderTour(); renderFavs(); renderMeet(); loadBairros(); renderParks(); renderTasks(); setupOverture(); drawMask(); autoLocate(); renderZones(); loadZones(); groupBoot();
+    renderVisited(); applyCats(); renderTour(); renderFavs(); renderMeet(); loadBairros(); if (revKeys.length) setTimeout(buildMask, 300); renderParks(); renderTasks(); setupOverture(); drawMask(); autoLocate(); renderZones(); loadZones(); groupBoot();
     applyTheme(true);
     if (!zonesOn) ['danger', 'danger-line'].forEach(function (l) { map.setLayoutProperty(l, 'visibility', 'none'); });
   });
@@ -347,6 +347,59 @@ function ovKey(prim) {
 /* ---------- limites da região ---------- */
 function signedArea(r) { var a = 0; for (var i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]); return a; }
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+/* ---------- desbloqueio do mapa conforme você se move ---------- */
+var REV_R = 3000, revKeys = store.get('cwb.reveal', []), revSet = {}, revSkip = {}, revU = null, revPending = [], revT = null, lastRevPt = null, revToast = false;
+revKeys.forEach(function (k) { revSet[k] = 1; });
+function circleRing(c, r, n) {
+  var k = Math.cos(c[1] * Math.PI / 180) * 111320, o = [];
+  for (var i = 0; i <= n; i++) { var a = 2 * Math.PI * (i % n) / n; o.push([c[0] + r * Math.cos(a) / k, c[1] + r * Math.sin(a) / 110540]); }
+  return o;
+}
+function revKeyOf(c) { return Math.round(c[0] * 100) + ',' + Math.round(c[1] * 100); }
+function revCenter(k) { var p = k.split(','); return [p[0] / 100, p[1] / 100]; }
+function revealCell(c) {
+  var k = revKeyOf(c); if (revSet[k] || revSkip[k]) return;
+  var cc = revCenter(k);
+  if (REGION && circleRing(cc, REV_R, 8).every(function (p) { return inRegionPoly(p); })) { revSkip[k] = 1; return; }
+  revSet[k] = 1; revKeys.push(k); revPending.push(k); store.set('cwb.reveal', revKeys);
+  if (!revToast && !inRegionPoly(c)) { revToast = true; toast('Desbloqueando o mapa por onde você passa'); }
+  clearTimeout(revT); revT = setTimeout(buildMask, 1200);
+}
+function revealPath(c) {
+  if (!c) return;
+  if (lastRevPt) {
+    var d = dist(lastRevPt, c);
+    if (d < 300) return;
+    if (d < 80000) { var n = Math.ceil(d / 700); for (var i = 1; i < n; i++) revealCell([lastRevPt[0] + (c[0] - lastRevPt[0]) * i / n, lastRevPt[1] + (c[1] - lastRevPt[1]) * i / n]); }
+  }
+  revealCell(c); lastRevPt = c.slice();
+}
+function isUnlocked(c) {
+  if (inRegionPoly(c)) return true;
+  var cx = Math.round(c[0] * 100), cy = Math.round(c[1] * 100);
+  for (var dx = -3; dx <= 3; dx++) for (var dy = -3; dy <= 3; dy++) { var k = (cx + dx) + ',' + (cy + dy); if (revSet[k] && dist(revCenter(k), c) < REV_R) return true; }
+  return false;
+}
+function buildMask() {
+  if (!revKeys.length || !REGION) return drawMask();
+  needJsts(function () {
+    try {
+      var rd = new jsts.io.GeoJSONReader(), wr = new jsts.io.GeoJSONWriter(), gf = new jsts.geom.GeometryFactory();
+      var circ = function (k) { return rd.read({ type: 'Polygon', coordinates: [circleRing(revCenter(k), REV_R, 40)] }); };
+      if (!revU) revU = gf.createGeometryCollection([rd.read(REGION.geometry)].concat(revKeys.map(circ))).union();
+      else if (revPending.length) revU = revU.union(gf.createGeometryCollection(revPending.map(circ)).union());
+      revPending = [];
+      var g = wr.write(revU), polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+      var world = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]], ws = signedArea(world) > 0;
+      var outer = [world], islands = [];
+      polys.forEach(function (pg) {
+        var ext = pg[0].slice(); if ((signedArea(ext) > 0) === ws) ext.reverse(); outer.push(ext);
+        pg.slice(1).forEach(function (h) { h = h.slice(); if ((signedArea(h) > 0) !== ws) h.reverse(); islands.push([h]); });
+      });
+      map.getSource('mask').setData({ type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: [outer].concat(islands) } });
+    } catch (e) { drawMask(); }
+  });
+}
 function drawMask() {
   var world = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
   var holes = REGION ? [REGION.geometry.coordinates[0].slice()] : [[[R.w, R.s], [R.e, R.s], [R.e, R.n], [R.w, R.n], [R.w, R.s]]];
@@ -1157,13 +1210,13 @@ function onPos(p) {
   if (pendingFly) {
     pendingFly = false;
     if (quietStart) { quietStart = false; } else
-    if (inRegionPoly(me)) { follow = true; $('loc').classList.add('on'); map.flyTo({ center: me, zoom: 16.5 }); }
-    else toast('Você está fora da área do mapa');
+    follow = true; $('loc').classList.add('on'); map.flyTo({ center: me, zoom: 16.5 });
   } else if (NAV) navUpdate();
   else if (follow && !picking()) map.easeTo({ center: me, duration: 700 });
   if (routeDest) routeTo(routeDest.c, routeDest.l);
   autoMark(p.coords.accuracy);
   if (rawAcc <= 45) { expMark(me); checkCollect(); }
+  if (rawAcc <= 150) revealPath(me);
   checkArea();
   pushLoc(p.coords.accuracy, p.coords.heading);
 }
@@ -1214,25 +1267,27 @@ function matches(name, q) {
   var n = norm(name), w = norm(q).trim(); if (!w) return false;
   return n.indexOf(w) === 0 || n.indexOf(' ' + w) > -1;
 }
+var UF = { 'Acre': 'AC', 'Alagoas': 'AL', 'Amapá': 'AP', 'Amazonas': 'AM', 'Bahia': 'BA', 'Ceará': 'CE', 'Distrito Federal': 'DF', 'Espírito Santo': 'ES', 'Goiás': 'GO', 'Maranhão': 'MA', 'Mato Grosso': 'MT', 'Mato Grosso do Sul': 'MS', 'Minas Gerais': 'MG', 'Pará': 'PA', 'Paraíba': 'PB', 'Paraná': 'PR', 'Pernambuco': 'PE', 'Piauí': 'PI', 'Rio de Janeiro': 'RJ', 'Rio Grande do Norte': 'RN', 'Rio Grande do Sul': 'RS', 'Rondônia': 'RO', 'Roraima': 'RR', 'Santa Catarina': 'SC', 'São Paulo': 'SP', 'Sergipe': 'SE', 'Tocantins': 'TO' };
+function lockTag(r) { if (!isUnlocked(r.c)) r.sub = (r.sub ? r.sub + ' · ' : '') + 'área bloqueada'; return r; }
 function remoteSearch(q, cb) {
   var c = map ? map.getCenter() : { lng: -49.27, lat: -25.43 };
-  fetch('https://photon.komoot.io/api/?limit=8&lat=' + c.lat.toFixed(4) + '&lon=' + c.lng.toFixed(4) + '&bbox=' + [R.w, R.s, R.e, R.n].join(',') + '&q=' + encodeURIComponent(q))
+  fetch('https://photon.komoot.io/api/?limit=8&lat=' + c.lat.toFixed(4) + '&lon=' + c.lng.toFixed(4) + '&bbox=-74.1,-33.8,-34.7,5.3&q=' + encodeURIComponent(q))
     .then(function (r) { if (!r.ok) throw new Error('photon'); return r.json(); })
     .then(function (j) {
       cb((j.features || []).map(function (f) {
         var p = f.properties || {}, street = p.street ? p.street + (p.housenumber ? ', ' + p.housenumber : '') : '';
         var label = p.name || street || p.city || 'Endereço';
-        var sub = [p.name ? street : '', p.district || p.locality || '', p.city || p.county || '', p.state === 'Santa Catarina' ? 'SC' : ''].filter(Boolean).join(', ');
-        return { c: f.geometry.coordinates, label: label, sub: sub };
-      }).filter(function (r) { return inRegionPoly(r.c); }));
+        var sub = [p.name ? street : '', p.district || p.locality || '', p.city || p.county || '', UF[p.state] || ''].filter(Boolean).join(', ');
+        return lockTag({ c: f.geometry.coordinates, label: label, sub: sub, cc: p.countrycode });
+      }).filter(function (r) { return !r.cc || r.cc === 'BR'; }));
     })
     .catch(function () {
-      fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&bounded=1&accept-language=pt-BR&viewbox=' + [R.w, R.n, R.e, R.s].join(',') + '&q=' + encodeURIComponent(q))
+      fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=br&accept-language=pt-BR&viewbox=' + [c.lng - 1, c.lat + 1, c.lng + 1, c.lat - 1].join(',') + '&q=' + encodeURIComponent(q))
         .then(function (r) { return r.json(); })
         .then(function (list) {
-          cb(list.filter(function (r) { return inRegionPoly([+r.lon, +r.lat]); }).map(function (r) {
+          cb(list.map(function (r) {
             var parts = String(r.display_name).split(', ');
-            return { c: [+r.lon, +r.lat], label: r.name || parts[0], sub: parts.slice(1, 4).join(', ') };
+            return lockTag({ c: [+r.lon, +r.lat], label: r.name || parts[0], sub: parts.slice(1, 4).join(', ') });
           }));
         }).catch(function () { toast('Busca indisponível sem internet'); cb([]); });
     });
@@ -2065,7 +2120,7 @@ function renderGroup0() {
     };
     return;
   }
-  var g = G.group, invite = 'Entre no meu grupo no Mapa CWB: abra ' + location.origin + location.pathname + ' , toque em Grupo e use o código ' + g.code;
+  var g = G.group, invite = 'Entre no meu grupo no ViceMaps: abra ' + location.origin + location.pathname + ' , toque em Grupo e use o código ' + g.code;
   b.innerHTML = '<div class="gname h">' + esc(g.name) + '</div>' +
     '<div class="code"><span>Código do convite</span><b>' + esc(g.code) + '</b></div>' +
     '<button class="btn" id="gcopy" style="width:100%">Copiar convite</button>' +
