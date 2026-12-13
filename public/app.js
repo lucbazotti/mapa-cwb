@@ -1941,6 +1941,32 @@ function canvasTex(w, h, draw) {
   paint(); setTimeout(paint, 120); setTimeout(paint, 600);
   return t;
 }
+var ART = {}, ARTIMG = {};
+function b64u8(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+function preloadArt(it) {
+  if (!it || !it.art || !window.crypto || !crypto.subtle) return Promise.resolve(null);
+  if (ARTIMG[it.id]) return Promise.resolve(ARTIMG[it.id]);
+  if (ART[it.id]) return ART[it.id];
+  ART[it.id] = fetch(it.art.u).then(function (r) { if (!r.ok) throw new Error('arte'); return r.arrayBuffer(); }).then(function (buf) {
+    return crypto.subtle.importKey('raw', b64u8(it.art.k), 'AES-GCM', false, ['decrypt']).then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64u8(it.art.iv) }, k, buf); });
+  }).then(function (plain) {
+    return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { ARTIMG[it.id] = im; res(im); }; im.onerror = rej; im.src = URL.createObjectURL(new Blob([plain], { type: 'image/jpeg' })); });
+  }).catch(function () { delete ART[it.id]; return null; });
+  return ART[it.id];
+}
+function paperSheet(G, im) {
+  var H = 2.4, W = H * im.width / im.height, geo = new THREE.PlaneGeometry(W, H, 48, 24), pos = geo.attributes.position;
+  for (var i = 0; i < pos.count; i++) {
+    var x = pos.getX(i) / (W / 2), y = pos.getY(i) / (H / 2);
+    var z = -0.16 * x * x + 0.035 * Math.sin(y * 2.2 + 0.4);
+    var c = Math.max(0, x - y - 1.25); z += 0.55 * c * c;
+    pos.setZ(i, z);
+  }
+  geo.computeVertexNormals();
+  var t = new THREE.Texture(im); t.anisotropy = 8; if (THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding; t.needsUpdate = true;
+  G.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: t, roughness: 0.82, metalness: 0, side: THREE.FrontSide })));
+  G.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#f3efe6', roughness: 0.95, metalness: 0, side: THREE.BackSide })));
+}
 var CAP_ROT = Math.PI / 2;
 function capTex(t) { t.center.set(0.5, 0.5); t.rotation = CAP_ROT; return t; }
 function sunsetBg(x, w, h, it, ang) {
@@ -1999,6 +2025,8 @@ function buildModel(it) {
     })), { transparent: true });
     var d = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, thick, 96), [mat(m === 'coaster' ? '#e6d3a8' : '#ffffff'), top, m === 'coaster' ? mat('#e6d3a8') : back]);
     d.rotation.x = Math.PI / 2; G.add(d);
+  } else if (m === 'poster' && ARTIMG[it.id]) {
+    paperSheet(G, ARTIMG[it.id]);
   } else if (m === 'card' || m === 'poster' || m === 'postcard' || m === 'ticket') {
     var W = m === 'card' ? 1.4 : m === 'poster' ? 1.5 : 2.2, H = m === 'card' ? 2 : m === 'poster' ? 2.1 : m === 'postcard' ? 1.45 : 1.0;
     var front;
@@ -2141,7 +2169,7 @@ function setupScene(canvas, it, opts) {
   var rim2 = new THREE.DirectionalLight('#ff9a3d', 0.6); rim2.position.set(4, -1, -3); s.add(rim2);
   var model = buildModel(it); s.add(model);
   var bb = new THREE.Box3().setFromObject(model), sz = bb.getSize(new THREE.Vector3()), ctr = bb.getCenter(new THREE.Vector3());
-  var sc = 2.4 / Math.max(sz.x, sz.y, sz.z * 0.8); model.scale.setScalar(sc); model.position.sub(ctr.multiplyScalar(sc));
+  var sc = (it.m === 'poster' && ARTIMG[it.id] ? 2.9 : 2.4) / Math.max(sz.x, sz.y, sz.z * 0.8); model.scale.setScalar(sc); model.position.sub(ctr.multiplyScalar(sc));
   var pivot = new THREE.Group(); s.remove(model); pivot.add(model); s.add(pivot);
   return { r: r, s: s, cam: cam, pivot: pivot };
 }
@@ -2155,7 +2183,7 @@ function colShow(it, fresh) {
   $('c3meta').textContent = (fresh ? (COL.items.length + ' de ' + (COL.total || '?') + ' encontrados · ') : '') + (it.ts ? 'Encontrado ' + fmtDay(it.ts) : '') + (it.how === 'qr' ? ' pelo código QR' : '');
   if (fresh) { try { navigator.vibrate && navigator.vibrate([80, 60, 160]); } catch (e) {} }
   $('c3err').textContent = '';
-  needThree().then(function () {
+  needThree().then(function () { return preloadArt(it); }).then(function () {
     if (col3d) { col3d.stop = true; col3d.r.dispose(); }
     var cv = $('c3cv'), box2 = cv.parentNode, W = box2.clientWidth, H = box2.clientHeight;
     var S = setupScene(cv, it); S.r.setSize(W, H, false); S.cam.aspect = W / H; S.cam.updateProjectionMatrix();
@@ -2189,6 +2217,7 @@ function colThumbs() {
       var draw = function (url) { el.style.backgroundImage = 'url(' + url + '),linear-gradient(160deg,' + it.col[0] + ',' + it.col[1] + ')'; el.style.backgroundSize = 'contain,cover'; };
       if (!it) return next();
       if (thumbCache[id]) { draw(thumbCache[id]); return next(); }
+      if (it.art && !ARTIMG[id] && !el._artTried) { el._artTried = 1; preloadArt(it).then(function () { els.unshift(el); next(); }); return; }
       try {
         var cv = document.createElement('canvas'), S2 = setupScene(cv, it, { still: true });
         S2.r.setPixelRatio(1); S2.r.setSize(240, 240, false); S2.pivot.rotation.set(0.15, -0.6, 0);
