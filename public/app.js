@@ -1950,7 +1950,7 @@ function preloadArt(it) {
   ART[it.id] = fetch(it.art.u).then(function (r) { if (!r.ok) throw new Error('arte'); return r.arrayBuffer(); }).then(function (buf) {
     return crypto.subtle.importKey('raw', b64u8(it.art.k), 'AES-GCM', false, ['decrypt']).then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64u8(it.art.iv) }, k, buf); });
   }).then(function (plain) {
-    return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { ARTIMG[it.id] = im; res(im); }; im.onerror = rej; im.src = URL.createObjectURL(new Blob([plain], { type: 'image/jpeg' })); });
+    return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { ARTIMG[it.id] = im; res(im); }; im.onerror = rej; im.src = URL.createObjectURL(new Blob([plain], { type: it.art.t || 'image/jpeg' })); });
   }).catch(function () { delete ART[it.id]; return null; });
   return ART[it.id];
 }
@@ -1966,6 +1966,21 @@ function paperSheet(G, im) {
   var t = new THREE.Texture(im); t.anisotropy = 8; if (THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding; t.needsUpdate = true;
   G.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: t, roughness: 0.82, metalness: 0, side: THREE.FrontSide })));
   G.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#f3efe6', roughness: 0.95, metalness: 0, side: THREE.BackSide })));
+}
+function stickerSheet(G, im) {
+  var H = 2.3, W = H * im.width / im.height, geo = new THREE.PlaneGeometry(W, H, 40, 40), pos = geo.attributes.position;
+  for (var i = 0; i < pos.count; i++) {
+    var x = pos.getX(i) / (W / 2), y = pos.getY(i) / (H / 2), c = Math.max(0, x + y - 1.15);
+    pos.setZ(i, 0.42 * c * c - 0.03 * x * x);
+  }
+  geo.computeVertexNormals();
+  var t = new THREE.Texture(im); t.anisotropy = 8; if (THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding; t.needsUpdate = true;
+  var cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; var x2 = cv.getContext('2d');
+  x2.drawImage(im, 0, 0); x2.globalCompositeOperation = 'source-in'; x2.fillStyle = '#f7f5f0'; x2.fillRect(0, 0, cv.width, cv.height);
+  var tb = new THREE.CanvasTexture(cv);
+  var front = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.4, roughness: 0.35, metalness: 0.05, side: THREE.FrontSide }));
+  var back = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tb, transparent: true, alphaTest: 0.4, roughness: 0.9, side: THREE.BackSide }));
+  front.position.z = 0.006; back.position.z = -0.006; G.add(front); G.add(back);
 }
 var CAP_ROT = Math.PI / 2;
 function capTex(t) { t.center.set(0.5, 0.5); t.rotation = CAP_ROT; return t; }
@@ -2013,7 +2028,9 @@ function shapeMesh(pts, depth, m) {
 function buildModel(it) {
   var G = new THREE.Group(), m = it.m, c0 = it.col[0], c1 = it.col[1];
   var side = mat('#f4f1ea'), back = texMat(backTex(512, 512));
-  if (m === 'sticker' || m === 'coaster') {
+  if (m === 'sticker' && ARTIMG[it.id]) {
+    stickerSheet(G, ARTIMG[it.id]);
+  } else if (m === 'sticker' || m === 'coaster') {
     var thick = m === 'coaster' ? 0.07 : 0.025;
     var top = texMat(capTex(canvasTex(512, 512, function (x, w, h) {
       x.fillStyle = m === 'coaster' ? '#f4e9cf' : '#ffffff'; x.beginPath(); x.arc(w / 2, h / 2, w / 2, 0, 7); x.fill();
@@ -2169,7 +2186,7 @@ function setupScene(canvas, it, opts) {
   var rim2 = new THREE.DirectionalLight('#ff9a3d', 0.6); rim2.position.set(4, -1, -3); s.add(rim2);
   var model = buildModel(it); s.add(model);
   var bb = new THREE.Box3().setFromObject(model), sz = bb.getSize(new THREE.Vector3()), ctr = bb.getCenter(new THREE.Vector3());
-  var sc = (it.m === 'poster' && ARTIMG[it.id] ? 2.9 : 2.4) / Math.max(sz.x, sz.y, sz.z * 0.8); model.scale.setScalar(sc); model.position.sub(ctr.multiplyScalar(sc));
+  var sc = ((it.m === 'poster' || it.m === 'sticker') && ARTIMG[it.id] ? 2.9 : 2.4) / Math.max(sz.x, sz.y, sz.z * 0.8); model.scale.setScalar(sc); model.position.sub(ctr.multiplyScalar(sc));
   var pivot = new THREE.Group(); s.remove(model); pivot.add(model); s.add(pivot);
   return { r: r, s: s, cam: cam, pivot: pivot };
 }
