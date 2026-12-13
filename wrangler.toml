@@ -16,3 +16,6 @@ database_id = "62937fdc-8dd7-4f25-885e-bdb208410793"
 
 [triggers]
 crons = ["*/5 * * * *"]
+
+[vars]
+GOOGLE_CLIENT_ID = ""

@@ -10,6 +10,157 @@ var store = {
   get: function (k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
+/* ---------- conta do usuário: login obrigatório e sincronização dos dados ---------- */
+var SYNC = ['cwb.tasks', 'cwb.visited', 'cwb.poivisit', 'cwb.auto', 'cwb.favs', 'cwb.exp', 'cwb.expvis', 'cwb.reveal', 'cwb.collected', 'cwb.cats2', 'cwb.catsver',
+  'cwb.theme', 'cwb.group', 'cwb.myphoto', 'cwb.zonesOn', 'cwb.navmute', 'cwb.shareLoc', 'cwb.meet', 'cwb.ptab'];
+var AUTH = { token: null, user: null };
+try { AUTH.token = localStorage.getItem('vm.session'); AUTH.user = JSON.parse(localStorage.getItem('vm.user') || 'null'); } catch (e) {}
+var dirty = {}; try { dirty = JSON.parse(localStorage.getItem('vm.dirty') || '{}') || {}; } catch (e) {}
+var dirtyVer = 0, pushT = null, pushing = false;
+(function () {
+  var raw = store.set;
+  store.set = function (k, v) { raw(k, v); if (SYNC.indexOf(k) > -1) markDirty(k); };
+})();
+function markDirty(k) {
+  dirty[k] = ++dirtyVer; try { localStorage.setItem('vm.dirty', JSON.stringify(dirty)); } catch (e) {}
+  if (!AUTH.token) return;
+  clearTimeout(pushT); pushT = setTimeout(pushData, 4000);
+}
+function authFetch(path, body, opt) {
+  opt = opt || {};
+  return fetch(API + path, { method: body ? 'POST' : 'GET', keepalive: !!opt.keepalive, headers: Object.assign({ 'content-type': 'application/json' }, AUTH.token ? { 'x-session': AUTH.token } : {}), body: body ? JSON.stringify(body) : undefined })
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (r.status === 401 && j.auth === false) { authLost(); } if (!r.ok) { var e = new Error(j.error || ('Erro ' + r.status)); e.status = r.status; throw e; } return j; }); });
+}
+function pushData(final) {
+  if (!AUTH.token || !API || pushing) return Promise.resolve();
+  var keys = Object.keys(dirty); if (!keys.length) return Promise.resolve();
+  var set = {}, vers = {}, size = 0;
+  keys.forEach(function (k) { var v = localStorage.getItem(k); set[k] = v; vers[k] = dirty[k]; size += v ? v.length : 0; });
+  pushing = true;
+  return authFetch('/data', { set: set }, { keepalive: final && size < 60000 }).then(function () {
+    keys.forEach(function (k) { if (dirty[k] === vers[k]) delete dirty[k]; });
+    try { localStorage.setItem('vm.dirty', JSON.stringify(dirty)); } catch (e) {}
+  }).catch(function () {}).then(function () { pushing = false; if (Object.keys(dirty).length && !final) { clearTimeout(pushT); pushT = setTimeout(pushData, 15000); } });
+}
+document.addEventListener('visibilitychange', function () { if (document.hidden) pushData(true); });
+window.addEventListener('pagehide', function () { pushData(true); });
+function authLost() {
+  if (!AUTH.token) return;
+  AUTH.token = null; AUTH.user = null;
+  try { localStorage.removeItem('vm.session'); localStorage.removeItem('vm.user'); } catch (e) {}
+  showLogin('Sua sessão terminou. Entre de novo.');
+}
+function applyServerData(data) {
+  var changed = false;
+  Object.keys(data).forEach(function (k) {
+    if (SYNC.indexOf(k) < 0 || dirty[k]) return;
+    var cur = localStorage.getItem(k);
+    if (data[k] == null) { if (cur != null) { localStorage.removeItem(k); changed = true; } }
+    else if (cur !== data[k]) { localStorage.setItem(k, data[k]); changed = true; }
+  });
+  return changed;
+}
+function uploadAll() {
+  SYNC.forEach(function (k) { if (localStorage.getItem(k) != null) dirty[k] = ++dirtyVer; });
+  try { localStorage.setItem('vm.dirty', JSON.stringify(dirty)); } catch (e) {}
+  return pushData();
+}
+function afterLogin(j) {
+  AUTH.token = j.token; AUTH.user = j.user;
+  try { localStorage.setItem('vm.session', j.token); localStorage.setItem('vm.user', JSON.stringify(j.user)); } catch (e) {}
+  return authFetch('/me').then(function (m) {
+    AUTH.user = m.user; try { localStorage.setItem('vm.user', JSON.stringify(m.user)); } catch (e) {}
+    var has = Object.keys(m.data || {}).length > 0;
+    if (!has) {
+      return uploadAll().then(function () { hideLogin(); toast('Pronto. O que estava neste aparelho agora fica guardado na sua conta.'); colInit(); });
+    }
+    dirty = {}; try { localStorage.setItem('vm.dirty', '{}'); } catch (e) {}
+    try { localStorage.setItem('cwb.lastSync', '0'); } catch (e) {}
+    applyServerData(m.data);
+    sessionStorage.setItem('vm.pulled', '1');
+    location.reload();
+  });
+}
+function authStart() {
+  if (!API) return;
+  if (!AUTH.token) { showLogin(); return; }
+  var first = Object.keys(dirty).length ? pushData() : Promise.resolve();
+  first.then(function () { return authFetch('/me'); }).then(function (m) {
+    AUTH.user = m.user; try { localStorage.setItem('vm.user', JSON.stringify(m.user)); } catch (e) {}
+    if (!sessionStorage.getItem('vm.pulled') && applyServerData(m.data || {})) { sessionStorage.setItem('vm.pulled', '1'); location.reload(); return; }
+    sessionStorage.setItem('vm.pulled', '1');
+    colInit();
+  }).catch(function () { colInit(); });
+}
+function logout() {
+  var t = AUTH.token;
+  pushData().then(function () {
+    return t ? fetch(API + '/auth/logout', { method: 'POST', headers: { 'x-session': t } }).catch(function () {}) : null;
+  }).then(function () {
+    try {
+      SYNC.concat(['cwb.lastSync', 'cwb.pending', 'vm.session', 'vm.user', 'vm.dirty', 'vm.col']).forEach(function (k) { localStorage.removeItem(k); });
+      sessionStorage.removeItem('vm.pulled');
+    } catch (e) {}
+    location.reload();
+  });
+}
+
+/* tela de entrada */
+var loginMode = 'login', gReady = false;
+function showLogin(msg) {
+  var L = $('login'); if (!L) return;
+  L.hidden = false; document.documentElement.classList.add('locked');
+  setLoginMode(loginMode); $('lerr').textContent = msg || '';
+  fetch(API + '/config').then(function (r) { return r.json(); }).then(function (c) { if (c.google) googleInit(c.google); }).catch(function () {});
+}
+function hideLogin() { var L = $('login'); if (L) L.hidden = true; document.documentElement.classList.remove('locked'); }
+function setLoginMode(m) {
+  loginMode = m;
+  $('lname').parentNode.style.display = m === 'signup' ? '' : 'none';
+  $('ltabin').setAttribute('aria-selected', m === 'login'); $('ltabup').setAttribute('aria-selected', m === 'signup');
+  $('lgo').textContent = m === 'signup' ? 'Criar conta' : 'Entrar';
+  $('lpass').setAttribute('autocomplete', m === 'signup' ? 'new-password' : 'current-password');
+  $('lpasshint').style.display = m === 'signup' ? '' : 'none';
+  $('lerr').textContent = '';
+}
+function loginSubmit(e) {
+  e.preventDefault();
+  var email = $('lemail').value.trim(), pass = $('lpass').value, name = $('lname').value.trim(), btn = $('lgo');
+  if (!email || !pass || (loginMode === 'signup' && !name)) { $('lerr').textContent = 'Preencha todos os campos.'; return; }
+  btn.disabled = true; btn.textContent = 'Aguarde…'; $('lerr').textContent = '';
+  authFetch(loginMode === 'signup' ? '/auth/register' : '/auth/login', loginMode === 'signup' ? { email: email, password: pass, name: name } : { email: email, password: pass })
+    .then(afterLogin)
+    .catch(function (er) { $('lerr').textContent = er.message || 'Não foi possível entrar agora. Verifique a internet.'; })
+    .then(function () { btn.disabled = false; btn.textContent = loginMode === 'signup' ? 'Criar conta' : 'Entrar'; });
+}
+function googleInit(clientId) {
+  var box = $('lgoogle'); if (!box) return;
+  box.style.display = '';
+  var go = function () {
+    if (gReady || !window.google || !google.accounts) return; gReady = true;
+    google.accounts.id.initialize({ client_id: clientId, callback: function (r) {
+      $('lerr').textContent = '';
+      authFetch('/auth/google', { credential: r.credential }).then(afterLogin).catch(function (er) { $('lerr').textContent = er.message; });
+    } });
+    google.accounts.id.renderButton($('gbtn'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', locale: 'pt-BR', width: Math.min(320, $('gbtn').clientWidth || 300) });
+  };
+  if (window.google && google.accounts) return go();
+  var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = go; document.head.appendChild(s);
+}
+function bindLogin() {
+  if (!$('login')) return;
+  $('lform').addEventListener('submit', loginSubmit);
+  $('ltabin').onclick = function () { setLoginMode('login'); };
+  $('ltabup').onclick = function () { setLoginMode('signup'); };
+  $('lshow').onclick = function () { var p = $('lpass'); p.type = p.type === 'password' ? 'text' : 'password'; this.textContent = p.type === 'password' ? 'Mostrar' : 'Ocultar'; };
+}
+function accountHTML() {
+  if (!AUTH.user) return '';
+  return '<h3 class="h">Sua conta</h3><div class="it"><span class="mb" style="background:#e8458f;width:32px;height:32px;font-size:15px">' + esc((AUTH.user.name || '?').charAt(0).toUpperCase()) + '</span><span class="t">' + esc(AUTH.user.name) + '<small>' + esc(AUTH.user.email) + '</small></span></div>' +
+    '<div class="info">Tarefas, favoritos, exploração, áreas desbloqueadas e colecionáveis ficam guardados na conta.</div>' +
+    '<button class="btn" id="logout" style="width:100%;margin:6px 0 10px">Sair da conta</button>';
+}
+
 var visited = store.get('cwb.visited', []);
 var poiVisited = store.get('cwb.poivisit', {});
 var autoVisit = store.get('cwb.auto', true);
@@ -975,7 +1126,8 @@ function renderLegend() {
     '<div class="it"><span class="sw" style="background:linear-gradient(90deg,#1a2232,#c3c8d0)"></span><span class="t">Fora da região do mapa</span></div>' +
     '<h3 class="h">Construções</h3>' +
     '<div class="it"><span class="sw" style="background:#a9b9d6"></span><span class="sw" style="background:#7385af"></span><span class="t">Não visitada / já visitada</span></div>';
-  $('legbody').innerHTML = html;
+  $('legbody').innerHTML = accountHTML() + html;
+  var lo = $('logout'); if (lo) lo.onclick = function () { lo.disabled = true; lo.textContent = 'Saindo…'; logout(); };
 }
 
 /* ---------- rota ---------- */
@@ -1245,6 +1397,7 @@ function onPos(p) {
   autoMark(p.coords.accuracy);
   if (rawAcc <= 45) { expMark(me); checkCollect(); }
   if (rawAcc <= 150) revealPath(me);
+  if (rawAcc <= 30) colCheck(me, rawAcc);
   checkArea();
   pushLoc(p.coords.accuracy, p.coords.heading);
 }
@@ -1733,6 +1886,322 @@ function meetBlock() {
   x = $('gmeetme'); if (x) x.onclick = function () { if (!me) { toast('Ative a localização e tente de novo'); startLocate(false); return; } if (window.innerWidth < 760) closePanel(); setMeet(me, 'Onde estou agora'); };
 }
 
+/* ---------- colecionáveis (3D, escondidos até serem achados a 15 m) ---------- */
+var COL = { total: null, items: [], next: 0, lastPt: null, busy: false };
+try { var _c = JSON.parse(localStorage.getItem('vm.col') || 'null'); if (_c) { COL.total = _c.total; COL.items = _c.items || []; } } catch (e) {}
+function colSave() { try { localStorage.setItem('vm.col', JSON.stringify({ total: COL.total, items: COL.items })); } catch (e) {} }
+function colInit() {
+  if (!AUTH.token || !API) return;
+  authFetch('/col').then(function (j) { COL.total = j.total; COL.items = j.items || []; colSave(); if (panelOpen() && ptab === 'colecao') renderPanel(); if (me) colCheck(me, rawAcc, true); }).catch(function () {});
+}
+function colCheck(c, acc, force) {
+  if (!AUTH.token || !API || COL.busy || !c || acc > 30) return;
+  if (!force && COL.lastPt && dist(COL.lastPt, c) < Math.max(4, COL.next)) return;
+  COL.busy = true; COL.lastPt = c.slice();
+  authFetch('/col/check', { lat: c[1], lon: c[0], acc: acc }).then(function (j) {
+    COL.next = j.next || 0; if (j.total != null) COL.total = j.total;
+    if (j.found && j.found.length) {
+      j.found.forEach(function (it) { if (!COL.items.some(function (x) { return x.id === it.id; })) COL.items.unshift(it); });
+      colSave(); colShow(j.found[0], true);
+      if (panelOpen() && ptab === 'colecao') renderPanel();
+    }
+  }).catch(function () {}).then(function () { COL.busy = false; });
+}
+function colHTML() {
+  var got = COL.items.length, tot = COL.total || 0, pct = tot ? Math.round(100 * got / tot) : 0;
+  var h = '<div class="colhead"><b>' + got + '</b><span>de ' + (tot || '?') + ' colecionáveis encontrados</span>' + bar(pct) + '</div>';
+  if (!AUTH.token) return h + '<p class="info">Entre na sua conta para colecionar.</p>';
+  if (!got) return h + '<p class="info">Os colecionáveis estão escondidos pelas cidades: em pontos turísticos, restaurantes famosos, obras de arte de rua e lugares por onde passaram pessoas conhecidas. Chegue a até 15 m de um deles para guardá-lo. Eles só aparecem aqui depois de encontrados.</p>';
+  h += '<p class="info">Toque em um item para vê-lo em 3D.</p><div class="colgrid">';
+  COL.items.forEach(function (it, i) {
+    h += '<button class="colit" data-col="' + i + '"><span class="th" data-thumb="' + esc(it.id) + '" style="background:linear-gradient(160deg,' + esc(it.col[0]) + ',' + esc(it.col[1]) + ')"></span><b>' + esc(it.n) + '</b><small>' + esc(it.pl) + '</small></button>';
+  });
+  h += '</div>';
+  setTimeout(colThumbs, 30);
+  return h;
+}
+
+/* three.js sob demanda */
+var THREE_URL = 'https://unpkg.com/three@0.149.0/build/three.min.js', threeP = null;
+function needThree() {
+  if (window.THREE) return Promise.resolve(window.THREE);
+  if (!threeP) threeP = new Promise(function (res, rej) { var s = document.createElement('script'); s.src = THREE_URL; s.onload = function () { res(window.THREE); }; s.onerror = function () { threeP = null; rej(new Error('three')); }; document.head.appendChild(s); });
+  return threeP;
+}
+var glyphCache = {};
+function glyphImg(g, color) {
+  var k = g + color; if (glyphCache[k]) return glyphCache[k];
+  var im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 24 24"><g fill="' + color + '" stroke="none">' + (GL[g] || GL.star || '').replace(/#000/g, color) + '</g></svg>');
+  glyphCache[k] = im; return im;
+}
+function canvasTex(w, h, draw) {
+  var cv = document.createElement('canvas'); cv.width = w; cv.height = h; var x = cv.getContext('2d');
+  var t = new THREE.CanvasTexture(cv); t.anisotropy = 4; if (THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding;
+  var paint = function () { x.clearRect(0, 0, w, h); draw(x, w, h); t.needsUpdate = true; };
+  paint(); setTimeout(paint, 120); setTimeout(paint, 600);
+  return t;
+}
+var CAP_ROT = Math.PI / 2;
+function capTex(t) { t.center.set(0.5, 0.5); t.rotation = CAP_ROT; return t; }
+function sunsetBg(x, w, h, it, ang) {
+  var g = x.createLinearGradient(0, 0, ang ? w : 0, h); g.addColorStop(0, it.col[0]); g.addColorStop(1, it.col[1]); x.fillStyle = g; x.fillRect(0, 0, w, h);
+}
+function fitText(x, t, max, size, weight) { var s = size; do { x.font = (weight || '800') + ' ' + s + 'px Oswald, "Arial Narrow", Arial, sans-serif'; s -= 2; } while (x.measureText(t).width > max && s > 10); }
+function lum(hex) { var c = hex.replace('#', ''); if (c.length === 3) c = c.split('').map(function (q) { return q + q; }).join(''); var n = parseInt(c, 16); return (0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; }
+function ink(it) { return lum(it.col[0]) > 0.62 ? '#1c2433' : '#ffffff'; }
+function artTex(it, w, h, opt) {
+  opt = opt || {};
+  return canvasTex(w, h, function (x) {
+    sunsetBg(x, w, h, it, true);
+    if (opt.border !== false) { x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = w * 0.03; x.strokeRect(w * 0.04, h * 0.04, w * 0.92, h * 0.92); }
+    var gs = Math.min(w, h) * (opt.gs || 0.5), im = glyphImg(it.g, ink(it));
+    if (im.complete && im.naturalWidth) x.drawImage(im, (w - gs) / 2, h * (opt.gy || 0.18), gs, gs);
+    x.fillStyle = ink(it); x.textAlign = 'center';
+    if (opt.title !== false) { fitText(x, (opt.title || it.n).toUpperCase(), w * 0.84, Math.round(h * 0.085)); x.fillText((opt.title || it.n).toUpperCase(), w / 2, h * 0.8); }
+    if (opt.sub !== false) { x.font = '600 ' + Math.round(h * 0.045) + 'px Barlow, Arial, sans-serif'; x.globalAlpha = 0.85; x.fillText(opt.sub || it.pl, w / 2, h * 0.88); x.globalAlpha = 1; }
+  });
+}
+function backTex(w, h) {
+  return canvasTex(w, h, function (x) {
+    x.fillStyle = '#141a2b'; x.fillRect(0, 0, w, h);
+    var g = x.createLinearGradient(0, h * 0.3, 0, h * 0.7); g.addColorStop(0, '#ff2a8a'); g.addColorStop(0.6, '#ff7a3d'); g.addColorStop(1, '#ffc93a');
+    x.fillStyle = g; x.textAlign = 'center'; fitText(x, 'VICE', w * 0.7, Math.round(h * 0.2), '900'); x.fillText('VICE', w / 2, h * 0.48); x.fillText('MAPS', w / 2, h * 0.68);
+  });
+}
+var M = {};
+function mat(c, o) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.55, metalness: 0.05 }, o || {})); }
+function texMat(t, o) { return new THREE.MeshStandardMaterial(Object.assign({ map: t, roughness: 0.6, metalness: 0 }, o || {})); }
+function box(w, h, d, mats) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats); }
+function cyl(rt, rb, h, m, seg, open) { return new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 48, 1, !!open), m); }
+function at(o, x, y, z) { o.position.set(x || 0, y || 0, z || 0); return o; }
+function pedestal(it, G) {
+  var base = cyl(0.95, 1.05, 0.28, mat('#1d2233', { roughness: 0.35, metalness: 0.3 })); at(base, 0, -0.98, 0); G.add(base);
+  var ring = cyl(0.97, 0.97, 0.05, mat(it.col[0], { metalness: 0.6, roughness: 0.3 })); at(ring, 0, -0.83, 0); G.add(ring);
+  var plate = box(0.9, 0.16, 0.02, texMat(canvasTex(512, 92, function (x, w, h) { x.fillStyle = '#c9a646'; x.fillRect(0, 0, w, h); x.fillStyle = '#2a2010'; x.textAlign = 'center'; fitText(x, it.n.toUpperCase(), w * 0.92, 44); x.fillText(it.n.toUpperCase(), w / 2, h * 0.66); }), { metalness: 0.5, roughness: 0.35 }));
+  at(plate, 0, -0.98, 1.02); G.add(plate);
+}
+function shapeMesh(pts, depth, m) {
+  var s = new THREE.Shape(); pts.forEach(function (p, i) { if (i) s.lineTo(p[0], p[1]); else s.moveTo(p[0], p[1]); });
+  return new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: depth, bevelEnabled: false }), m);
+}
+function buildModel(it) {
+  var G = new THREE.Group(), m = it.m, c0 = it.col[0], c1 = it.col[1];
+  var side = mat('#f4f1ea'), back = texMat(backTex(512, 512));
+  if (m === 'sticker' || m === 'coaster') {
+    var thick = m === 'coaster' ? 0.07 : 0.025;
+    var top = texMat(capTex(canvasTex(512, 512, function (x, w, h) {
+      x.fillStyle = m === 'coaster' ? '#f4e9cf' : '#ffffff'; x.beginPath(); x.arc(w / 2, h / 2, w / 2, 0, 7); x.fill();
+      x.save(); x.beginPath(); x.arc(w / 2, h / 2, w * 0.44, 0, 7); x.clip(); sunsetBg(x, w, h, it, true);
+      var im = glyphImg(it.g, ink(it)); if (im.complete && im.naturalWidth) x.drawImage(im, w * 0.3, h * 0.16, w * 0.4, w * 0.4);
+      x.fillStyle = ink(it); x.textAlign = 'center'; fitText(x, it.n.toUpperCase(), w * 0.7, 46); x.fillText(it.n.toUpperCase(), w / 2, h * 0.72);
+      x.font = '600 26px Barlow, Arial'; x.fillText(it.pl, w / 2, h * 0.8); x.restore();
+      if (m === 'coaster') { x.strokeStyle = '#9c2a2a'; x.lineWidth = 8; x.beginPath(); x.arc(w / 2, h / 2, w * 0.47, 0, 7); x.stroke(); }
+    })), { transparent: true });
+    var d = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, thick, 96), [mat(m === 'coaster' ? '#e6d3a8' : '#ffffff'), top, m === 'coaster' ? mat('#e6d3a8') : back]);
+    d.rotation.x = Math.PI / 2; G.add(d);
+  } else if (m === 'card' || m === 'poster' || m === 'postcard' || m === 'ticket') {
+    var W = m === 'card' ? 1.4 : m === 'poster' ? 1.5 : 2.2, H = m === 'card' ? 2 : m === 'poster' ? 2.1 : m === 'postcard' ? 1.45 : 1.0;
+    var front;
+    if (m === 'postcard') front = artTex(it, 1024, 676, { gs: 0.42, gy: 0.12, title: 'Saudações de ' + it.pl, sub: it.ci });
+    else if (m === 'ticket') front = canvasTex(1024, 466, function (x, w, h) {
+      sunsetBg(x, w, h, it, true); x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(w * 0.72, 0, w * 0.28, h);
+      x.setLineDash([12, 12]); x.strokeStyle = 'rgba(255,255,255,.8)'; x.lineWidth = 5; x.beginPath(); x.moveTo(w * 0.72, 0); x.lineTo(w * 0.72, h); x.stroke(); x.setLineDash([]);
+      var im = glyphImg(it.g, ink(it)); if (im.complete && im.naturalWidth) x.drawImage(im, w * 0.77, h * 0.22, w * 0.18, w * 0.18);
+      x.fillStyle = ink(it); x.textAlign = 'left'; fitText(x, it.n.toUpperCase(), w * 0.62, 70); x.fillText(it.n.toUpperCase(), w * 0.05, h * 0.38);
+      x.font = '600 34px Barlow, Arial'; x.fillText(it.pl, w * 0.05, h * 0.55); x.fillText(it.ci + ' · ViceMaps', w * 0.05, h * 0.68);
+      for (var i = 0; i < 26; i++) x.fillRect(w * 0.05 + i * 14, h * 0.78, (i % 3) ? 5 : 9, h * 0.12);
+    });
+    else front = artTex(it, m === 'poster' ? 744 : 700, m === 'poster' ? 1040 : 1000, { gs: 0.6, gy: 0.14 });
+    var bk = m === 'postcard' ? texMat(canvasTex(1024, 676, function (x, w, h) { x.fillStyle = '#f6f1e4'; x.fillRect(0, 0, w, h); x.strokeStyle = '#b8ad97'; x.lineWidth = 3; x.beginPath(); x.moveTo(w / 2, h * 0.1); x.lineTo(w / 2, h * 0.9); x.stroke(); for (var i = 0; i < 4; i++) { x.beginPath(); x.moveTo(w * 0.56, h * (0.45 + i * 0.12)); x.lineTo(w * 0.94, h * (0.45 + i * 0.12)); x.stroke(); } x.fillStyle = it.col[0]; x.fillRect(w * 0.8, h * 0.08, w * 0.13, h * 0.24); x.fillStyle = '#5a5141'; x.font = 'italic 30px Georgia, serif'; x.fillText('Lembrança de ' + it.ci, w * 0.06, h * 0.2); })) : back;
+    var card = box(W, H, m === 'poster' ? 0.015 : 0.03, [side, side, side, side, texMat(front), bk]);
+    G.add(card);
+    if (m === 'poster') { var pin = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), mat('#e0313b', { metalness: 0.3 })); at(pin, 0, H / 2 - 0.1, 0.03); G.add(pin); }
+  } else if (m === 'frame') {
+    var fr = mat('#6b4423', { roughness: 0.45 }); var ins = texMat(artTex(it, 640, 800, { gs: 0.55, gy: 0.14 }));
+    [[0, 1.05, 1.8, 0.16], [0, -1.05, 1.8, 0.16], [-0.82, 0, 0.16, 2.26], [0.82, 0, 0.16, 2.26]].forEach(function (b) { G.add(at(box(b[2], b[3], 0.16, fr), b[0], b[1], 0)); });
+    G.add(at(box(1.5, 1.95, 0.04, [side, side, side, side, ins, mat('#3a2a18')]), 0, 0, -0.03));
+    var glass = box(1.5, 1.95, 0.01, mat('#ffffff', { transparent: true, opacity: 0.12, roughness: 0.05, metalness: 0.2 })); G.add(at(glass, 0, 0, 0.04));
+    var leg = box(0.12, 1.3, 0.05, fr); leg.rotation.x = -0.35; G.add(at(leg, 0, -0.45, -0.3));
+  } else if (m === 'book') {
+    var cover = texMat(artTex(it, 640, 860, { gs: 0.5, gy: 0.12 })), spine = texMat(canvasTex(160, 860, function (x, w, h) { x.fillStyle = it.col[1]; x.fillRect(0, 0, w, h); x.save(); x.translate(w / 2, h / 2); x.rotate(Math.PI / 2); x.fillStyle = ink({ col: [it.col[1]] }); x.textAlign = 'center'; fitText(x, it.n.toUpperCase(), h * 0.8, 64); x.fillText(it.n.toUpperCase(), 0, 22); x.restore(); }));
+    var pages = texMat(canvasTex(64, 64, function (x, w, h) { x.fillStyle = '#f3ecd8'; x.fillRect(0, 0, w, h); x.fillStyle = '#d8ceb4'; for (var i = 0; i < h; i += 4) x.fillRect(0, i, w, 1); }));
+    G.add(box(1.5, 2, 0.42, [pages, spine, pages, pages, cover, mat(it.col[1])]));
+  } else if (m === 'vinyl') {
+    var sleeve = box(2, 2, 0.04, [side, side, side, side, texMat(artTex(it, 800, 800, { gs: 0.5, gy: 0.14 })), back]); at(sleeve, -0.35, 0, -0.05); G.add(sleeve);
+    var rec = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.02, 96), [mat('#111111'), texMat(capTex(canvasTex(512, 512, function (x, w, h) {
+      x.fillStyle = '#0b0b0b'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(255,255,255,.08)'; x.lineWidth = 1.5; for (var r = w * 0.18; r < w / 2; r += 4) { x.beginPath(); x.arc(w / 2, h / 2, r, 0, 7); x.stroke(); }
+      x.fillStyle = it.col[0]; x.beginPath(); x.arc(w / 2, h / 2, w * 0.17, 0, 7); x.fill(); x.fillStyle = '#000'; x.beginPath(); x.arc(w / 2, h / 2, 6, 0, 7); x.fill();
+      x.fillStyle = ink(it); x.textAlign = 'center'; x.font = '800 22px Oswald, Arial'; x.fillText('VICEMAPS', w / 2, h / 2 - 22); x.font = '600 18px Barlow'; x.fillText('1993', w / 2, h / 2 + 34);
+    })), { roughness: 0.25, metalness: 0.2 }), mat('#111111')]);
+    rec.rotation.x = Math.PI / 2; at(rec, 0.45, 0, 0.02); G.add(rec);
+  } else if (m === 'medal') {
+    var gold = mat('#d4af37', { metalness: 0.85, roughness: 0.25 });
+    var face = texMat(capTex(canvasTex(512, 512, function (x, w, h) { var g = x.createRadialGradient(w * 0.4, h * 0.35, 10, w / 2, h / 2, w / 2); g.addColorStop(0, '#fff2b0'); g.addColorStop(1, '#b8902a'); x.fillStyle = g; x.fillRect(0, 0, w, h); var im = glyphImg(it.g, '#6b4f12'); if (im.complete && im.naturalWidth) x.drawImage(im, w * 0.28, h * 0.2, w * 0.44, w * 0.44); x.fillStyle = '#6b4f12'; x.textAlign = 'center'; fitText(x, it.pl.toUpperCase(), w * 0.7, 34); x.fillText(it.pl.toUpperCase(), w / 2, h * 0.78); })), { metalness: 0.7, roughness: 0.3 });
+    var md = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.08, 96), [gold, face, gold]); md.rotation.x = Math.PI / 2; at(md, 0, -0.35, 0); G.add(md);
+    var rim = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.05, 16, 96), gold); at(rim, 0, -0.35, 0); G.add(rim);
+    [[-0.28, 0.5, 0.35, c0], [0.28, 0.5, -0.35, c1]].forEach(function (r) { var rb = box(0.36, 1.1, 0.02, mat(r[3], { roughness: 0.8 })); rb.rotation.z = r[2]; at(rb, r[0], r[1], -0.02); G.add(rb); });
+  } else if (m === 'keychain') {
+    var steel = mat('#c9ced6', { metalness: 0.9, roughness: 0.25 });
+    G.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.04, 16, 64), steel), 0, 1.05, 0));
+    var lk = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 12, 32), steel); lk.rotation.y = Math.PI / 2; G.add(at(lk, 0, 0.68, 0));
+    var cf = texMat(capTex(canvasTex(512, 512, function (x, w, h) { x.fillStyle = '#fbf6e8'; x.fillRect(0, 0, w, h); x.strokeStyle = '#1c2433'; x.lineWidth = 10; x.beginPath(); x.arc(w / 2, h / 2, w * 0.45, 0, 7); x.stroke(); x.fillStyle = '#1c2433'; for (var i = 0; i < 12; i++) { var a = i * Math.PI / 6; x.fillRect(w / 2 + Math.cos(a) * w * 0.38 - 6, h / 2 + Math.sin(a) * h * 0.38 - 6, 12, 12); } x.lineWidth = 14; x.lineCap = 'round'; x.beginPath(); x.moveTo(w / 2, h / 2); x.lineTo(w / 2, h * 0.22); x.stroke(); x.lineWidth = 10; x.beginPath(); x.moveTo(w / 2, h / 2); x.lineTo(w * 0.7, h * 0.58); x.stroke(); x.fillStyle = '#c0392b'; x.font = '800 30px Oswald, Arial'; x.textAlign = 'center'; x.fillText('24 HORAS', w / 2, h * 0.75); })));
+    var ck = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.14, 64), [mat(c0, { metalness: 0.6, roughness: 0.3 }), cf, mat(c0, { metalness: 0.6 })]); ck.rotation.x = Math.PI / 2; at(ck, 0, 0, 0); G.add(ck);
+  } else if (m === 'pennant') {
+    var pts = [[0, 0.7], [2.2, 0], [0, -0.7]], sh = new THREE.Shape(); sh.moveTo(0, 0.7); sh.lineTo(2.2, 0); sh.lineTo(0, -0.7); sh.lineTo(0, 0.7);
+    var pg = new THREE.ShapeGeometry(sh), uv = pg.attributes.uv, pos = pg.attributes.position;
+    for (var i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 2.2, (pos.getY(i) + 0.7) / 1.4);
+    var pt = canvasTex(1024, 512, function (x, w, h) { for (var i = 0; i < 10; i++) { x.fillStyle = i % 2 ? c1 : c0; x.fillRect(i * w / 10, 0, w / 10, h); } x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, h * 0.36, w, h * 0.28); x.fillStyle = '#fff'; x.font = '900 120px Oswald, Arial'; x.fillText('TIGRE', w * 0.08, h * 0.6); });
+    var pen = new THREE.Mesh(pg, texMat(pt, { side: THREE.DoubleSide })); at(pen, -1, 0.2, 0); G.add(pen);
+    G.add(at(cyl(0.04, 0.04, 2.6, mat('#7a5a3a')), -1.02, -0.1, 0));
+  } else if (m === 'mug' || m === 'teacup') {
+    var tea = m === 'teacup', body = tea ? mat('#ffffff', { roughness: 0.25 }) : mat('#f4ead6', { roughness: 0.4 });
+    var prof = tea ? [[0.0, -0.45], [0.45, -0.45], [0.62, -0.25], [0.78, 0.25], [0.8, 0.32], [0.74, 0.32], [0.72, 0.25], [0.56, -0.25], [0.4, -0.38], [0, -0.38]] : [[0, -0.75], [0.62, -0.75], [0.66, 0.7], [0.6, 0.7], [0.56, -0.66], [0, -0.66]];
+    var lathe = new THREE.Mesh(new THREE.LatheGeometry(prof.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 64), body); G.add(lathe);
+    var band = cyl(tea ? 0.785 : 0.665, tea ? 0.775 : 0.655, tea ? 0.06 : 0.5, texMat(canvasTex(1024, 256, function (x, w, h) { x.fillStyle = tea ? '#ffffff' : '#f4ead6'; x.fillRect(0, 0, w, h); x.fillStyle = c1; if (tea) { x.fillRect(0, 0, w, h); } else { x.fillRect(0, h * 0.05, w, h * 0.12); x.fillRect(0, h * 0.83, w, h * 0.12); x.textAlign = 'center'; x.font = '900 110px Oswald, Arial'; x.fillText('CHOPE', w * 0.25, h * 0.62); x.fillText('CHOPE', w * 0.75, h * 0.62); } }), { roughness: 0.35 }), 64, true);
+    at(band, 0, tea ? 0.27 : 0, 0); G.add(band);
+    var hd = new THREE.Mesh(new THREE.TorusGeometry(tea ? 0.22 : 0.36, tea ? 0.05 : 0.08, 16, 48, Math.PI * 1.2), body); hd.rotation.z = -Math.PI * 0.6; at(hd, tea ? 0.74 : 0.66, tea ? 0.02 : 0, 0); G.add(hd);
+    if (tea) { var sauc = new THREE.Mesh(new THREE.LatheGeometry([[0, -0.52], [1.15, -0.5], [1.25, -0.42], [1.18, -0.42], [0.4, -0.47], [0, -0.47]].map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 64), body); G.add(sauc); G.add(at(new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.02, 8, 96), mat(c1)), 0, -0.44, 0)).children[G.children.length - 1].rotation.x = Math.PI / 2; }
+    else { G.add(at(cyl(0.58, 0.58, 0.04, mat('#d98b1f', { roughness: 0.2 })), 0, 0.5, 0)); var foam = new THREE.Mesh(new THREE.SphereGeometry(0.6, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat('#fffaf0', { roughness: 0.9 })); foam.scale.y = 0.35; at(foam, 0, 0.62, 0); G.add(foam); }
+  } else {
+    pedestal(it, G);
+    var F = new THREE.Group(); G.add(F); F.position.y = -0.83;
+    if (m === 'greenhouse') {
+      var glassM = mat('#bfeee4', { transparent: true, opacity: 0.45, roughness: 0.05, metalness: 0.3 }), wire = new THREE.MeshBasicMaterial({ color: '#ffffff', wireframe: true });
+      var vault = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 1.5, 24, 6, true, 0, Math.PI), glassM); vault.rotation.z = Math.PI / 2; vault.rotation.y = 0; at(vault, 0, 0.35, 0); F.add(vault);
+      var vw = vault.clone(); vw.material = wire; F.add(vw);
+      F.add(at(box(1.5, 0.35, 0.7, glassM), 0, 0.18, 0)); F.add(at(box(1.5, 0.35, 0.7, wire), 0, 0.18, 0));
+      var dome = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), glassM); at(dome, 0, 0.55, 0); F.add(dome); var dw = dome.clone(); dw.material = wire; F.add(dw);
+      F.add(at(cyl(0.42, 0.42, 0.25, glassM, 24, true), 0, 0.45, 0)); F.add(at(cyl(0.03, 0.06, 0.25, mat('#ffffff')), 0, 1.05, 0));
+    } else if (m === 'wiredome') {
+      F.add(at(cyl(0.9, 0.9, 0.04, mat('#3d7fb0', { roughness: 0.2 })), 0, 0.03, 0));
+      var steelW = new THREE.MeshBasicMaterial({ color: '#e8eef5', wireframe: true });
+      F.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.65, 18, 4, true), steelW), 0, 0.38, 0));
+      F.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.56, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), steelW), 0, 0.7, 0));
+      F.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.55, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('#dff3ff', { transparent: true, opacity: 0.25 })), 0, 0.7, 0));
+      var bridge = box(0.18, 0.03, 0.5, mat('#c9ced6', { metalness: 0.6 })); F.add(at(bridge, 0, 0.08, 0.75));
+    } else if (m === 'tower') {
+      F.add(at(cyl(0.12, 0.2, 1.4, mat('#e9edf3')), 0, 0.7, 0));
+      F.add(at(cyl(0.32, 0.32, 0.18, mat('#9fd3ff', { transparent: true, opacity: 0.7, roughness: 0.1, metalness: 0.4 })), 0, 1.15, 0));
+      F.add(at(cyl(0.34, 0.34, 0.04, mat(c1)), 0, 1.26, 0)); F.add(at(cyl(0.34, 0.34, 0.04, mat(c1)), 0, 1.04, 0));
+      F.add(at(cyl(0.02, 0.04, 0.5, mat('#c0392b')), 0, 1.52, 0));
+    } else if (m === 'capybara') {
+      var fur = mat('#9a6a3a', { roughness: 0.95 }), dark = mat('#2a1a0e');
+      var body2 = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 20), fur); body2.scale.set(1.35, 0.85, 0.85); at(body2, 0, 0.55, 0); F.add(body2);
+      var head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.42), fur); at(head, 0.72, 0.72, 0); F.add(head);
+      var snout = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, 0.38), mat('#8a5c30', { roughness: 0.95 })); at(snout, 1.0, 0.66, 0); F.add(snout);
+      F.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), dark), 1.11, 0.72, 0.1)); F.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), dark), 1.11, 0.72, -0.1));
+      F.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), dark), 0.86, 0.84, 0.2)); F.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), dark), 0.86, 0.84, -0.2));
+      [[0.6, 0.18], [0.6, -0.18]].forEach(function (e) { var ear = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), fur); ear.scale.z = 0.5; F.add(at(ear, e[0], 0.96, e[1])); });
+      [[0.4, 0.22], [0.4, -0.22], [-0.42, 0.22], [-0.42, -0.22]].forEach(function (l) { F.add(at(cyl(0.08, 0.07, 0.3, fur), l[0], 0.15, l[1])); });
+    } else if (m === 'egg') {
+      var et = canvasTex(1024, 512, function (x, w, h) { x.fillStyle = c0; x.fillRect(0, 0, w, h); var bands = ['#111111', c1, '#ffffff', c1, '#111111']; for (var i = 0; i < 5; i++) { x.fillStyle = bands[i]; x.fillRect(0, h * (0.3 + i * 0.08), w, h * 0.05); }
+        x.strokeStyle = c1; x.lineWidth = 10; x.beginPath(); for (var k = 0; k <= 24; k++) x.lineTo(k * w / 24, h * (k % 2 ? 0.12 : 0.24)); x.stroke(); x.beginPath(); for (k = 0; k <= 24; k++) x.lineTo(k * w / 24, h * (k % 2 ? 0.76 : 0.88)); x.stroke();
+        x.fillStyle = '#ffffff'; for (k = 0; k < 8; k++) { x.beginPath(); x.arc((k + 0.5) * w / 8, h * 0.5, 14, 0, 7); x.fill(); } });
+      var egg = new THREE.Mesh(new THREE.SphereGeometry(0.55, 48, 32), texMat(et, { roughness: 0.25 })); egg.scale.y = 1.32; at(egg, 0, 0.78, 0); F.add(egg);
+      F.add(at(cyl(0.3, 0.38, 0.12, mat('#c9a646', { metalness: 0.7, roughness: 0.3 })), 0, 0.06, 0));
+    } else if (m === 'lamp') {
+      var brass = mat('#c9a646', { metalness: 0.8, roughness: 0.3 });
+      F.add(at(cyl(0.38, 0.42, 0.18, brass), 0, 0.1, 0));
+      var gl = cyl(0.3, 0.3, 0.6, new THREE.MeshStandardMaterial({ color: '#fff2c0', emissive: '#ffb02e', emissiveIntensity: 1.2, transparent: true, opacity: 0.85 })); at(gl, 0, 0.5, 0); F.add(gl);
+      for (var b2 = 0; b2 < 4; b2++) { var bar2 = cyl(0.025, 0.025, 0.62, brass); var a2 = b2 * Math.PI / 2; at(bar2, Math.cos(a2) * 0.31, 0.5, Math.sin(a2) * 0.31); F.add(bar2); }
+      F.add(at(cyl(0.12, 0.38, 0.22, brass), 0, 0.9, 0)); var hk = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.03, 12, 32, Math.PI), brass); at(hk, 0, 1.0, 0); F.add(hk);
+      var light = new THREE.PointLight('#ffb02e', 1.2, 3); at(light, 0, 0.5, 0); F.add(light);
+    } else if (m === 'plate') {
+      F.add(at(cyl(0.9, 0.7, 0.08, mat('#ffffff', { roughness: 0.25 })), 0, 0.06, 0));
+      F.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.02, 8, 64), mat(c1)), 0, 0.1, 0)).children[F.children.length - 1].rotation.x = Math.PI / 2;
+      var pol = mat('#e8b43a', { roughness: 0.7 });
+      [[0, 0.18, 0, 0.2], [0.1, 0.18, 0.25, -0.3], [-0.15, 0.18, -0.2, 0.6], [0.05, 0.3, 0.05, 1.2], [-0.1, 0.3, 0.12, -0.9]].forEach(function (s) { var st = box(0.8, 0.12, 0.12, pol); st.rotation.y = s[3]; at(st, s[0], s[1], s[2]); F.add(st); });
+    } else if (m === 'cake') {
+      var tri = [[0, 0], [1.1, -0.35], [1.1, 0.35]];
+      var layer = function (y, h, c) { var s2 = shapeMesh(tri, h, mat(c, { roughness: 0.8 })); s2.rotation.x = -Math.PI / 2; at(s2, -0.55, y, 0); F.add(s2); };
+      layer(0.02, 0.25, '#e9c58f'); layer(0.27, 0.07, '#ffffff'); layer(0.34, 0.25, '#e9c58f'); layer(0.59, 0.1, c0);
+      var cherry = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), mat('#c0392b', { roughness: 0.2 })); at(cherry, 0.35, 0.78, 0); F.add(cherry);
+    } else if (m === 'bird') {
+      var blue = mat('#2f6bff', { roughness: 0.5 }), blk = mat('#111a3a');
+      var br = cyl(0.07, 0.07, 1.4, mat('#6b4423')); br.rotation.z = Math.PI / 2; at(br, 0, 0.25, 0); F.add(br);
+      var bd = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 16), blue); bd.scale.set(1.3, 0.9, 0.9); at(bd, 0, 0.6, 0); F.add(bd);
+      F.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 16), blk), 0.38, 0.85, 0));
+      var bk2 = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 12), mat('#222222')); bk2.rotation.z = -Math.PI / 2; at(bk2, 0.64, 0.84, 0); F.add(bk2);
+      F.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), mat('#ffffff')), 0.5, 0.9, 0.12));
+      var tail = box(0.5, 0.06, 0.2, blue); tail.rotation.z = 0.5; at(tail, -0.55, 0.5, 0); F.add(tail);
+      var pin2 = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.22, 12), mat('#8a4f2a')); pin2.rotation.z = Math.PI; at(pin2, 0.5, 0.12, 0.05); F.add(pin2);
+    } else {
+      F.add(at(new THREE.Mesh(new THREE.IcosahedronGeometry(0.5, 0), mat(c0, { metalness: 0.5 })), 0, 0.6, 0));
+    }
+  }
+  return G;
+}
+function setupScene(canvas, it, opts) {
+  var r = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, preserveDrawingBuffer: !!(opts && opts.still) });
+  r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); if (THREE.sRGBEncoding) r.outputEncoding = THREE.sRGBEncoding;
+  var s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50); cam.position.set(0, 0.35, 6.2); cam.lookAt(0, 0, 0);
+  s.add(new THREE.HemisphereLight('#ffe2c4', '#26305a', 0.9));
+  var k = new THREE.DirectionalLight('#ffffff', 1.1); k.position.set(3, 4, 5); s.add(k);
+  var rim1 = new THREE.DirectionalLight('#ff4f8a', 0.9); rim1.position.set(-4, 1, -3); s.add(rim1);
+  var rim2 = new THREE.DirectionalLight('#ff9a3d', 0.6); rim2.position.set(4, -1, -3); s.add(rim2);
+  var model = buildModel(it); s.add(model);
+  var bb = new THREE.Box3().setFromObject(model), sz = bb.getSize(new THREE.Vector3()), ctr = bb.getCenter(new THREE.Vector3());
+  var sc = 2.4 / Math.max(sz.x, sz.y, sz.z * 0.8); model.scale.setScalar(sc); model.position.sub(ctr.multiplyScalar(sc));
+  var pivot = new THREE.Group(); s.remove(model); pivot.add(model); s.add(pivot);
+  return { r: r, s: s, cam: cam, pivot: pivot };
+}
+var col3d = null;
+function colShow(it, fresh) {
+  var o = $('col3d'); if (!o) return;
+  o.hidden = false; o.className = fresh ? 'fresh' : '';
+  $('c3top').textContent = fresh ? 'Colecionável encontrado' : it.k;
+  $('c3name').textContent = it.n; $('c3place').textContent = it.pl + ' · ' + it.ci;
+  $('c3story').textContent = it.s;
+  $('c3meta').textContent = (fresh ? (COL.items.length + ' de ' + (COL.total || '?') + ' encontrados · ') : '') + (it.ts ? 'Encontrado ' + fmtDay(it.ts) : '') + (it.how === 'qr' ? ' pelo código QR' : '');
+  if (fresh) { try { navigator.vibrate && navigator.vibrate([80, 60, 160]); } catch (e) {} }
+  $('c3err').textContent = '';
+  needThree().then(function () {
+    if (col3d) { col3d.stop = true; col3d.r.dispose(); }
+    var cv = $('c3cv'), box2 = cv.parentNode, W = box2.clientWidth, H = box2.clientHeight;
+    var S = setupScene(cv, it); S.r.setSize(W, H, false); S.cam.aspect = W / H; S.cam.updateProjectionMatrix();
+    col3d = S; var rotY = -0.6, rotX = 0.12, vel = fresh ? 0.12 : 0.012, drag = null, t0 = performance.now();
+    S.pivot.scale.setScalar(fresh ? 0.01 : 1);
+    var loop = function (t) {
+      if (S.stop || o.hidden) { S.r.dispose(); return; }
+      if (!drag) { rotY += vel; vel += (0.012 - vel) * 0.03; }
+      if (fresh) { var k2 = Math.min(1, (t - t0) / 700); S.pivot.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - k2, 3))); }
+      S.pivot.rotation.set(rotX, rotY, 0); S.pivot.position.y = Math.sin(t / 900) * 0.05;
+      S.r.render(S.s, S.cam); requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+    cv.onpointerdown = function (e) { drag = { x: e.clientX, y: e.clientY, ry: rotY, rx: rotX, t: e.timeStamp }; cv.setPointerCapture(e.pointerId); vel = 0; };
+    cv.onpointermove = function (e) { if (!drag) return; rotY = drag.ry + (e.clientX - drag.x) * 0.012; rotX = Math.max(-0.9, Math.min(0.9, drag.rx + (e.clientY - drag.y) * 0.008)); };
+    cv.onpointerup = cv.onpointercancel = function (e) { if (!drag) return; var dt = Math.max(16, e.timeStamp - drag.t); vel = Math.max(-0.2, Math.min(0.2, (e.clientX - drag.x) * 0.012 / dt * 16 * 0.3)); drag = null; };
+  }).catch(function () { $('c3err').textContent = 'Não foi possível carregar o 3D agora. Verifique a internet.'; });
+}
+function colHide() { var o = $('col3d'); if (o) o.hidden = true; if (col3d) col3d.stop = true; }
+var thumbCache = {}, thumbBusy = false, thumbAgain = false;
+function colThumbs() {
+  if (thumbBusy) { thumbAgain = true; return; }
+  var els = [].slice.call(document.querySelectorAll('[data-thumb]')); if (!els.length) return;
+  needThree().then(function () {
+    thumbBusy = true;
+    var next = function () {
+      var el = els.shift();
+      if (!el) { thumbBusy = false; if (thumbAgain) { thumbAgain = false; colThumbs(); } return; }
+      if (!el.isConnected) { if (!thumbCache[el.getAttribute('data-thumb')]) thumbAgain = true; return next(); }
+      var id = el.getAttribute('data-thumb'), it = COL.items.filter(function (x) { return x.id === id; })[0];
+      var draw = function (url) { el.style.backgroundImage = 'url(' + url + '),linear-gradient(160deg,' + it.col[0] + ',' + it.col[1] + ')'; el.style.backgroundSize = 'contain,cover'; };
+      if (!it) return next();
+      if (thumbCache[id]) { draw(thumbCache[id]); return next(); }
+      try {
+        var cv = document.createElement('canvas'), S2 = setupScene(cv, it, { still: true });
+        S2.r.setPixelRatio(1); S2.r.setSize(240, 240, false); S2.pivot.rotation.set(0.15, -0.6, 0);
+        setTimeout(function () {
+          S2.r.render(S2.s, S2.cam); thumbCache[id] = cv.toDataURL('image/png'); draw(thumbCache[id]);
+          S2.r.dispose(); try { S2.r.forceContextLoss(); } catch (e) {} next();
+        }, 650);
+      } catch (e) { next(); }
+    };
+    next();
+  }).catch(function () {});
+}
+
 /* ---------- eventos ---------- */
 var lpT = null, lpStart = null, longPressed = false;
 function bindMap() {
@@ -1884,10 +2353,11 @@ var RAIL = {
   locais: '<circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="m15 15 5.5 5.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
   zonas: '<path d="M12 2.5 22 20.5H2z" fill="currentColor"/><path d="M12 9v5.5M12 16.8v.4" stroke="#1d2232" stroke-width="2.4" stroke-linecap="round"/>',
   grupo: '<circle cx="8" cy="8" r="3.3" fill="currentColor"/><circle cx="16.5" cy="9" r="2.8" fill="currentColor"/><path d="M2 19.5c0-3.6 2.7-6 6-6s6 2.4 6 6zM13.5 19.5c.3-2.3-.6-4.2-1.8-5.3 4.2-1.2 8.3.9 8.3 5.3z" fill="currentColor"/>',
+  colecao: '<path d="M12 2.5l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.5l-5.4 2.9 1-6.1L3.2 9l6.1-.9z" fill="currentColor"/>',
   progresso: '<path d="M7 3h10v2h3.5v2.5c0 2.6-2 4.6-4.4 4.9-.8 1.6-2.2 2.7-3.9 3V18h3.3v2.5H8.5V18h3.3v-2.6c-1.7-.3-3.1-1.4-3.9-3C5.5 12.1 3.5 10.1 3.5 7.5V5H7z" fill="currentColor"/>',
   legenda: '<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 10.5v6.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="7.3" r="1.5" fill="currentColor"/>'
 };
-var TABS = [['rota', 'Rota'], ['missoes', 'Missões'], ['locais', 'Exploração'], ['progresso', 'Progresso'], ['zonas', 'Perigo'], ['grupo', 'Grupo'], ['legenda', 'Legenda']];
+var TABS = [['rota', 'Rota'], ['missoes', 'Missões'], ['locais', 'Exploração'], ['colecao', 'Coleção'], ['progresso', 'Progresso'], ['zonas', 'Perigo'], ['grupo', 'Grupo'], ['legenda', 'Legenda']];
 var ptab = store.get('cwb.ptab', 'missoes'), routeFrom = null, routeTo2 = null;
 function panelOpen() { var p = $('panel'); return !!(p && p.classList.contains('open')); }
 function openPanel(tab) {
@@ -1956,6 +2426,8 @@ function renderPanel() {
     h += '<div class="psec">Pontos turísticos · ' + colCount() + ' de ' + LANDMARKS.length + ' descobertos</div>' + LANDMARKS.map(function (l, i) {
       return prow({ t: l.n, s: (isCol(l) ? 'Descoberto' : 'Não descoberto') + (me ? ' · ' + fmtDist(dist(me, l.c)) : ''), cls: isCol(l) ? '' : 'dim', icon: '<img src="' + iconURL(tourIcon(l)) + '" alt="">', data: 'data-tour="' + i + '"', right: CHEV });
     }).join('');
+  } else if (ptab === 'colecao') {
+    h += colHTML();
   } else if (ptab === 'progresso') {
     h += progressHTML();
   } else if (ptab === 'zonas') {
@@ -2001,6 +2473,7 @@ function panelClick(e) {
   else if (d.cat) { var i = catsOn.indexOf(d.cat); if (i > -1) catsOn.splice(i, 1); else catsOn.push(d.cat); store.set('cwb.cats2', catsOn); applyCats(); renderPanel(); }
   else if (d.tour) { fly(LANDMARKS[+d.tour].c, 15); showTour(+d.tour); }
   else if (d.t2) openPanel(d.t2);
+  else if (d.col != null) { var ci = COL.items[+d.col]; if (ci) colShow(ci, false); }
   else if (d.fav) { var fv = findFav(d.fav); if (fv) { fly(fv.c, 16); showFav(fv.k); } }
   else if (d.city) { expCity = expCity === d.city ? null : d.city; renderPanel(); }
   else if (d.bairro != null && EXP) { var bb = EXP.b[+d.bairro]; fly(bb.mid, 14.5); }
@@ -2200,6 +2673,13 @@ function bindPhoto() {
   };
 }
 function prompt0(text) { toast('Código: ' + (G && G.group ? G.group.code : '')); }
+
+/* ---------- conta e colecionáveis: início ---------- */
+bindLogin();
+if ($('c3close')) { $('c3close').onclick = colHide; $('col3d').addEventListener('click', function (e) { if (e.target.id === 'col3d') colHide(); }); }
+if ($('c3open')) $('c3open').onclick = function () { colHide(); openPanel('colecao'); };
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('col3d') && !$('col3d').hidden) colHide(); });
+authStart();
 
 /* ---------- modo app (offline e instalação) ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

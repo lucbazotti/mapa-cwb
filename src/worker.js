@@ -1,5 +1,6 @@
 /* ViceMaps - servidor: grupo, localização, tarefas compartilhadas e zonas de risco a partir de notícias */
 import region from '../public/region.json';
+import { account } from './account.js';
 
 const RING = region.geometry.coordinates[0];
 const COLORS = ['#ff5fa2', '#2bbfae', '#f2c230', '#5aa9ff', '#a77bff', '#ff8a3d', '#7fdc8c', '#ff5f5f'];
@@ -54,6 +55,8 @@ async function groupInfo(env, me) {
 async function api(req, env, url) {
   const p = url.pathname.replace(/^\/api/, ''), now = Date.now();
   const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+  const acc = await account(p, req, env, body, now);
+  if (acc) return acc;
 
   if (p === '/zones') return json({ now, zones: await activeZones(env, now) });
   if (p === '/overture') {

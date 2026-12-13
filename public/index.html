@@ -214,6 +214,53 @@ html.night #sbox,html.night .pane{background:rgba(16,19,27,.94)}
 .prow:hover .pbar,.prow:focus-visible .pbar{background:rgba(0,0,0,.15)}
 .meetb{margin:4px 0 14px}
 .meetb .prow{border:1px solid rgba(255,255,255,.15);border-radius:8px;margin:6px 0 10px}
+#login{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;overflow:auto;
+  background:radial-gradient(120% 80% at 50% 0%,#3a2050 0%,#141a2b 55%,#0d111d 100%)}
+#login[hidden]{display:none}
+html.locked #top,html.locked #side,html.locked #pills,html.locked #quick{visibility:hidden}
+#login .lbox{width:100%;max-width:380px;text-align:center}
+#login .llogo{width:min(62vw,230px);height:auto;display:block;margin:0 auto 18px}
+#login .ltabs{display:flex;background:rgba(255,255,255,.08);border-radius:999px;padding:4px;margin:0 0 16px}
+#login .ltabs button{flex:1;border:0;background:none;color:#cfd6e2;font:600 15px Barlow,sans-serif;padding:10px;border-radius:999px;cursor:pointer}
+#login .ltabs button[aria-selected=true]{background:linear-gradient(90deg,#ff2a8a,#ff7a3d);color:#fff}
+#login label{display:block;text-align:left;font:600 13px Barlow,sans-serif;color:#aeb6c6;margin:0 0 12px}
+#login input{display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:13px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;font:500 16px Barlow,sans-serif}
+#login input:focus{outline:2px solid #ff7a3d;outline-offset:1px;border-color:transparent}
+#login .lpw{position:relative}#login .lpw button{position:absolute;right:8px;bottom:8px;border:0;background:none;color:#ffb36b;font:600 13px Barlow,sans-serif;padding:6px;cursor:pointer}
+#login .lhint{font:500 12px Barlow,sans-serif;color:#8d96a8;margin:-6px 0 12px;text-align:left}
+#login #lgo{width:100%;border:0;border-radius:12px;padding:14px;font:700 17px Oswald,'Arial Narrow',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#fff;cursor:pointer;
+  background:linear-gradient(90deg,#ff2a8a,#ff7a3d 70%,#ffb02e)}
+#login #lgo:disabled{opacity:.6}
+#login .lerr{min-height:20px;margin:10px 0 0;font:600 14px Barlow,sans-serif;color:#ff8a8a}
+#login .lor{display:flex;align-items:center;gap:10px;color:#8d96a8;font:500 13px Barlow,sans-serif;margin:16px 0 12px}
+#login .lor::before,#login .lor::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.14)}
+#login #gbtn{display:flex;justify-content:center;min-height:44px}
+#login .lnote{font:500 12px Barlow,sans-serif;color:#8d96a8;margin-top:18px;line-height:1.4}
+#col3d{position:fixed;inset:0;z-index:55;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,10,18,.82);backdrop-filter:blur(3px)}
+#col3d[hidden]{display:none}
+#col3d .cbox{position:relative;width:100%;max-width:440px;max-height:100%;overflow:auto;border-radius:18px;padding:18px 18px 16px;text-align:center;color:#fff;
+  background:linear-gradient(180deg,#22183a,#141a2b 60%);box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08)}
+#col3d .ctop{font:600 13px Oswald,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#ffb36b}
+#col3d.fresh .ctop{font-size:clamp(20px,6vw,28px);letter-spacing:.04em;color:#f2c230;text-shadow:0 2px 0 rgba(0,0,0,.5)}
+#col3d .cstage{position:relative;height:min(52vh,330px);margin:6px -6px 4px;touch-action:none}
+#col3d .cstage::before{content:"";position:absolute;left:15%;right:15%;bottom:6%;height:14%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,90,140,.35),transparent)}
+#col3d canvas{position:relative;width:100%;height:100%;display:block;cursor:grab}
+#col3d h2{margin:2px 0 2px;font:700 clamp(22px,6vw,30px)/1.1 Oswald,'Arial Narrow',sans-serif;text-transform:uppercase}
+#col3d .cpl{font:600 14px Barlow,sans-serif;color:#ffb36b}
+#col3d .cst{font:500 15px/1.45 Barlow,sans-serif;color:#dfe4ee;margin:10px 4px 6px}
+#col3d .cmeta{font:500 13px Barlow,sans-serif;color:#9aa3b5}
+#col3d .cerr{font:600 14px Barlow,sans-serif;color:#ff8a8a}
+#col3d .cact{display:flex;gap:8px;margin-top:14px}#col3d .cact .btn{flex:1}
+#col3d .cx3{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:20px;cursor:pointer}
+#col3d:not(.fresh) #c3open{display:none}
+.colhead{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 12px;margin:6px 0 12px}
+.colhead b{grid-row:span 2;font:700 44px/1 Oswald,sans-serif;color:#f2c230}
+.colhead span{font:600 14px Barlow,sans-serif}
+.colhead .pbar{width:100%}
+.colgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:8px 0 16px}
+.colit{display:flex;flex-direction:column;align-items:stretch;text-align:left;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px;background:rgba(255,255,255,.04);color:inherit;cursor:pointer}
+.colit .th{display:block;aspect-ratio:1;border-radius:8px;background-repeat:no-repeat;background-position:center;margin-bottom:6px}
+.colit b{font:600 14px/1.2 Barlow,sans-serif}.colit small{font:500 12px Barlow,sans-serif;opacity:.7;margin-top:2px}
 #banner{position:fixed;z-index:40;left:0;right:0;top:34%;padding:18px 16px 16px;text-align:center;pointer-events:none;opacity:0;transform:scaleY(.2);transition:opacity .35s,transform .35s;
   background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.78) 18%,rgba(0,0,0,.78) 82%,rgba(0,0,0,0))}
 #banner.show{opacity:1;transform:none}
@@ -414,6 +461,28 @@ html:not(.picking) #pickcross,html:not(.picking) #pickbar{display:none!important
 </style>
 <div id="pickcross"></div>
 <div id="pickbar" class="pane"><p>Arraste o mapa até o local da tarefa.</p><div><button class="btn p" id="pickok">Confirmar local</button><button class="btn" id="pickno">Cancelar</button></div></div>
+<div id="login" hidden><div class="lbox">
+<img class="llogo" src="icons/logo.png" alt="ViceMaps" width="230" height="164">
+<div class="ltabs" role="tablist"><button type="button" id="ltabin" role="tab" aria-selected="true">Entrar</button><button type="button" id="ltabup" role="tab" aria-selected="false">Criar conta</button></div>
+<form id="lform" novalidate>
+<label>Nome<input id="lname" type="text" autocomplete="name" maxlength="40"></label>
+<label>E-mail<input id="lemail" type="email" autocomplete="email" inputmode="email" maxlength="120"></label>
+<label class="lpw">Senha<input id="lpass" type="password" autocomplete="current-password" maxlength="200"><button type="button" id="lshow">Mostrar</button></label>
+<p class="lhint" id="lpasshint">Use pelo menos 8 caracteres.</p>
+<button id="lgo" type="submit">Entrar</button>
+<p class="lerr" id="lerr" role="alert"></p>
+</form>
+<div id="lgoogle" style="display:none"><div class="lor">ou</div><div id="gbtn"></div></div>
+<p class="lnote">Sua conta guarda tarefas, favoritos, exploração, áreas desbloqueadas e colecionáveis.</p>
+</div></div>
+<div id="col3d" hidden><div class="cbox" role="dialog" aria-modal="true" aria-labelledby="c3name">
+<button class="cx3" id="c3close" aria-label="Fechar">×</button>
+<div class="ctop" id="c3top"></div>
+<div class="cstage"><canvas id="c3cv" aria-label="Objeto em 3D. Arraste para girar."></canvas></div>
+<h2 id="c3name"></h2><div class="cpl" id="c3place"></div>
+<p class="cst" id="c3story"></p><div class="cmeta" id="c3meta"></div><div class="cerr" id="c3err"></div>
+<div class="cact"><button class="btn p" id="c3open">Ver coleção</button></div>
+</div></div>
 <div id="banner" role="status" aria-live="polite"></div><div id="area" aria-hidden="true"></div><div id="zwarn" role="alert"></div>
 <div id="toast" class="pane" role="status"></div>
 
